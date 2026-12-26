@@ -1,0 +1,12 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "gefersonhess.workbench",
+	"version": "0.1.0",
+	"title": "Workbench",
+	"description": "Wide conversation column, full-width accented user prompts, quiet code fences and compact inline file links.",
+	"requires": [
+		"pi.chrome",
+		"pi.transcript",
+		"pi.files"
+	]
+}

@@ -1,0 +1,10 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "gefersonhess.lsp",
+	"version": "0.1.0",
+	"title": "LSP",
+	"description": "Language server diagnostics, hover, definition, references and document symbols backed by lsp.json.",
+	"requires": [
+		"pi.harness"
+	]
+}
