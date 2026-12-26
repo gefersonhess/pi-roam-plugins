@@ -1,5 +1,11 @@
-:root {
+:root:root {
 	--semantic-dimension-size-max-width-content-medium: clamp(60rem, 94vw, 92rem);
+	--primitive-font-family-mono: "Monaspace Neon", "Monaspace Neon NF", "JetBrainsMono Nerd Font", ui-monospace, "SFMono-Regular", "Menlo", monospace;
+	--primitive-font-family-sans-serif: "Monaspace Neon", "Monaspace Neon NF", "JetBrainsMono Nerd Font", sans-serif;
+	--primitive-font-family-serif: "Monaspace Neon", "Monaspace Neon NF", "JetBrainsMono Nerd Font", serif;
+	--semantic-font-family-code: var(--primitive-font-family-mono);
+	--semantic-font-family-ui: var(--primitive-font-family-sans-serif);
+	--semantic-font-family-prose: var(--primitive-font-family-serif);
 }
 
 [class*="_column_column"] {
