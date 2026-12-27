@@ -14,7 +14,7 @@ export interface WhichKeySection {
 }
 
 const GROUP_TITLES: Readonly<Record<WhichKeyEntry["group"], string>> = {
-	session: "Session & Search",
+	session: "Session, Project & Search",
 	tools: "Side Panes",
 	panes: "Panes & Tabs",
 	agent: "Agent & Vim",
@@ -27,8 +27,9 @@ const GROUP_ORDER: readonly WhichKeyEntry["group"][] = ["session", "tools", "pan
  * Used both to render the Which-Key popup and to dispatch second-step keys when `<Space>` is pressed in Composer Normal mode.
  */
 export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
-	// Session & Search
+	// Session, Project & Search
 	{ key: "space", displayKey: "SPC", label: "Switch session…", commandId: "gefersonhess.vim.switch-session", group: "session" },
+	{ key: "w", displayKey: "w / .", label: "Project / workstream / repo…", commandId: "gefersonhess.vim.switch-project", group: "session" },
 	{ key: "c", displayKey: "c", label: "New session", commandId: "pi.coding.new-session", group: "session" },
 	{ key: "/", displayKey: "/", label: "Search messages…", commandId: "pi.search.messages", group: "session" },
 	{ key: ";", displayKey: "; / :", label: "Command menu", commandId: "pi.commands.open", group: "session" },
@@ -56,7 +57,7 @@ export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 
 	// Agent & Vim
 	{ key: "a", displayKey: "a", label: "Change model…", commandId: "pi.providers.change-model", group: "agent" },
-	{ key: "w", displayKey: "w", label: "Thinking level…", commandId: "pi.providers.thinking-level", group: "agent" },
+	{ key: "shift+t", displayKey: "T", label: "Thinking level…", commandId: "pi.providers.thinking-level", group: "agent" },
 	{ key: "u", displayKey: "u", label: "Compact context…", commandId: "pi.transcript.compact", group: "agent" },
 	{ key: "s", displayKey: "s", label: "Stop agent run", commandId: "pi.transcript.stop-run", group: "agent" },
 	{ key: "i", displayKey: "i", label: "Focus composer", commandId: "gefersonhess.vim.focus-composer", group: "agent" },
@@ -64,6 +65,29 @@ export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	{ key: "y", displayKey: "y", label: "Yank code block", commandId: "gefersonhess.vim.yank-code", group: "agent" },
 	{ key: "shift+y", displayKey: "Y", label: "Yank answer", commandId: "gefersonhess.vim.yank-answer", group: "agent" },
 ];
+
+const HIDDEN_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
+	{ key: ".", displayKey: ".", label: "Project / workstream / repo…", commandId: "gefersonhess.vim.switch-project", group: "session" },
+	{ key: "shift+h", displayKey: "H", label: "Move pane left", commandId: "pi.layout.move-left", group: "panes" },
+	{ key: "shift+j", displayKey: "J", label: "Move pane down", commandId: "pi.layout.move-down", group: "panes" },
+	{ key: "shift+k", displayKey: "K", label: "Move pane up", commandId: "pi.layout.move-up", group: "panes" },
+	{ key: "shift+l", displayKey: "L", label: "Move pane right", commandId: "pi.layout.move-right", group: "panes" },
+	...Array.from({ length: 9 }, (_, i) => ({
+		key: String(i + 1),
+		displayKey: String(i + 1),
+		label: `Go to tab ${i + 1}`,
+		commandId: "pi.layout.tab",
+		group: "panes" as const,
+		args: i + 1,
+	})),
+];
+
+export function resolveLeaderEntry(secondKey: string): WhichKeyEntry | undefined {
+	return (
+		DEFAULT_LEADER_ENTRIES.find((item) => item.key === secondKey) ??
+		HIDDEN_LEADER_ENTRIES.find((item) => item.key === secondKey)
+	);
+}
 
 export function groupWhichKeyEntries(
 	entries: readonly WhichKeyEntry[] = DEFAULT_LEADER_ENTRIES,

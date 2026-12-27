@@ -3,8 +3,12 @@ import { vimPlugin } from "./plugin.ts";
 export const messages = vimPlugin.messages({
 	en: {
 		switchSession: "Switch session across all projects…",
-		allSessionsGroup: "All sessions",
-		errorText: (error: string) => `Could not load sessions: ${error}`,
+		waitingSessionsGroup: "Waiting for you",
+		workingSessionsGroup: "Working",
+		allSessionsGroup: "Recent sessions",
+		switchProject: "Switch project, workstream or repo…",
+		allProjectsGroup: "Projects, workstreams & repos",
+		errorText: (error: string) => `Could not load items: ${error}`,
 		toggleChanges: "Toggle Changes pane",
 		toggleTerminal: "Toggle Terminal pane",
 		toggleFiles: "Toggle Files pane",

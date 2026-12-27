@@ -41,6 +41,7 @@ export type VimEffect =
 	  }
 	| { readonly kind: "leader" }
 	| { readonly kind: "scroll-transcript"; readonly direction: "up" | "down" }
+	| { readonly kind: "switch-tab"; readonly direction: "prev" | "next" }
 	| { readonly kind: "blur-to-transcript" };
 
 export interface VimStepResult {
@@ -572,6 +573,18 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput): Vi
 				},
 			};
 		}
+		case "H":
+			return {
+				handled: true,
+				state,
+				effect: { kind: "switch-tab", direction: "prev" },
+			};
+		case "L":
+			return {
+				handled: true,
+				state,
+				effect: { kind: "switch-tab", direction: "next" },
+			};
 		case "d":
 		case "c":
 		case "y":
@@ -675,6 +688,20 @@ function handlePendingOperator(state: VimState, buffer: VimBuffer, key: string):
 				handled: true,
 				state: clearState,
 				effect: { kind: "cursor", cursor: firstNonBlank(text, firstBounds.start, firstBounds.end) },
+			};
+		}
+		if (key === "t") {
+			return {
+				handled: true,
+				state: clearState,
+				effect: { kind: "switch-tab", direction: "next" },
+			};
+		}
+		if (key === "T") {
+			return {
+				handled: true,
+				state: clearState,
+				effect: { kind: "switch-tab", direction: "prev" },
 			};
 		}
 		return { handled: true, state: clearState, effect: { kind: "none" } };

@@ -1,26 +1,52 @@
-import { defineFacet, NO_TIME, PI_WORKSPACE, RolePlaces, Translations } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	BACKGROUND_CONTEXT,
+	defineFacet,
+	idOf,
+	method,
+	NO_TIME,
+	obj,
+	PI_WORKSPACE,
+	plugin,
+	RequestInbox,
+	RolePlaces,
+	str,
+	Translations,
+	viewer,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	BoltIcon,
 	ChatBubbleIcon,
 	createPortal,
+	ErrorIcon,
 	ForumIcon,
+	HowToVoteIcon,
 	pageHold,
 	useCommand,
 	useErrorText,
 	useHeld,
+	useKindIcon,
 	useLinks,
 	useMessages,
+	useNames,
 	useRegistry,
+	useRolePlaces,
+	useThing,
+	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { type SessionTabs, useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { CommandGroup, CommandItem, useCommandMenuQuery } from "@earendil-works/pi-roam/v1/web/commands";
 import { CommandMenu, commandsAt, isTextField, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
+import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
 import { vimPlugin } from "./plugin.ts";
 import {
+	chooseNeighbourPane,
 	FocusComposer,
 	JumpHints,
 	PART_CHANGES,
@@ -28,8 +54,17 @@ import {
 	PART_INFO,
 	PART_TERMINALS,
 	PART_TRAIL,
+	type PaneBox,
+	type PaneDirection,
 	registerVimCommands,
+	resolveNextTabPane,
+	resolveNthTabPane,
+	resolveSessionStatus,
+	 type SessionStatusKind,
+	sessionStatusBadge,
+	sessionStatusPriority,
 	SwitchAllSessions,
+	SwitchProject,
 	ToggleChanges,
 	ToggleFiles,
 	ToggleInfo,
@@ -41,7 +76,12 @@ import {
 } from "./src/commands.ts";
 import { collectHintTargets, type HintTarget } from "./src/jump-hints.ts";
 import { INITIAL_VIM_STATE, stepVim, type VimMode, type VimState } from "./src/vim-engine.ts";
-import { DEFAULT_LEADER_ENTRIES, groupWhichKeyEntries, normalizeLeaderSecondKey } from "./src/which-key.ts";
+import {
+	DEFAULT_LEADER_ENTRIES,
+	groupWhichKeyEntries,
+	normalizeLeaderSecondKey,
+	resolveLeaderEntry,
+} from "./src/which-key.ts";
 import "./vim.css";
 
 interface SharedStore {
@@ -151,13 +191,16 @@ function VimPageHold() {
 	// Switch session across all projects and workstreams.
 	useCommand(SwitchAllSessions, () => ({ page: <AllSessionsSwitchPage /> }));
 
+	// Switch project, workstream or repo across the entire Pi.
+	useCommand(SwitchProject, () => ({ page: <AllProjectsSwitchPage /> }));
+
 	// Side-pane toggle commands (active whenever a session area is mounted).
 	useCommand(
 		ToggleChanges,
 		tabs === undefined
 			? undefined
 			: () => {
-					toggleSidePart(tabs, PART_CHANGES);
+					runToggleSidePart(tabs, PART_CHANGES);
 				},
 	);
 	useCommand(
@@ -165,7 +208,7 @@ function VimPageHold() {
 		tabs === undefined
 			? undefined
 			: () => {
-					toggleSidePart(tabs, PART_TERMINALS);
+					runToggleSidePart(tabs, PART_TERMINALS);
 				},
 	);
 	useCommand(
@@ -173,7 +216,7 @@ function VimPageHold() {
 		tabs === undefined
 			? undefined
 			: () => {
-					toggleSidePart(tabs, PART_FILES);
+					runToggleSidePart(tabs, PART_FILES);
 				},
 	);
 	useCommand(
@@ -181,7 +224,7 @@ function VimPageHold() {
 		tabs === undefined
 			? undefined
 			: () => {
-					toggleSidePart(tabs, PART_TRAIL);
+					runToggleSidePart(tabs, PART_TRAIL);
 				},
 	);
 	useCommand(
@@ -189,7 +232,7 @@ function VimPageHold() {
 		tabs === undefined
 			? undefined
 			: () => {
-					toggleSidePart(tabs, PART_INFO);
+					runToggleSidePart(tabs, PART_INFO);
 				},
 	);
 
@@ -198,6 +241,13 @@ function VimPageHold() {
 		if (prompt !== null) {
 			setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
 			prompt.focus();
+			const transcriptPane = "transcript" as PaneId;
+			if (store.tabs !== undefined && store.tabs.shown !== transcriptPane) {
+				store.tabs.show(transcriptPane);
+				requestAnimationFrame(() => {
+					prompt.focus();
+				});
+			}
 		}
 	});
 
@@ -251,7 +301,23 @@ function VimPageHold() {
 
 	const runDispatchedCommand = useCallback(
 		(primaryId: string, args?: unknown) => {
-			const handled = commandsAt(null);
+			if (primaryId === "pi.layout.previous-tab") {
+				if (stepSessionTab(store.tabs, -1)) return true;
+			} else if (primaryId === "pi.layout.next-tab") {
+				if (stepSessionTab(store.tabs, 1)) return true;
+			} else if (primaryId === "pi.layout.tab" && typeof args === "number") {
+				if (goToSessionTab(store.tabs, args)) return true;
+			} else if (
+				primaryId === "pi.layout.focus-left" ||
+				primaryId === "pi.layout.focus-right" ||
+				primaryId === "pi.layout.focus-up" ||
+				primaryId === "pi.layout.focus-down"
+			) {
+				const dir = primaryId.slice("pi.layout.focus-".length) as PaneDirection;
+				if (focusPaneInDirection(store.tabs, dir)) return true;
+			}
+
+			const handled = commandsAt(document.activeElement);
 			const candidateIds =
 				primaryId === "pi.coding.show-sidebar"
 					? ["pi.coding.show-sidebar", "pi.coding.hide-sidebar"]
@@ -297,6 +363,14 @@ function VimPageHold() {
 					if (exact !== undefined) {
 						setHints(null);
 						setHintInput("");
+						const tabEl = exact.element.closest<HTMLElement>("[data-pane-tab]");
+						if (tabEl !== null && exact.element.closest("[data-pane-close]") === null) {
+							const paneId = tabEl.dataset.paneTab as PaneId | undefined;
+							if (paneId !== undefined) {
+								focusSessionPane(store.tabs, paneId);
+								return;
+							}
+						}
 						exact.element.focus();
 						exact.element.click();
 						return;
@@ -313,7 +387,7 @@ function VimPageHold() {
 				return;
 			}
 
-			// 2. Composer Normal-mode <Space> Leader pending: dispatch second step.
+			// 2. Leader pending (<Space> or Ctrl+Space): dispatch second step.
 			if (leaderPending) {
 				if (event.key === "Shift" || event.key === "Control" || event.key === "Alt" || event.key === "Meta") {
 					return;
@@ -324,20 +398,73 @@ function VimPageHold() {
 				if (event.key === "Escape") return;
 				const second = normalizeLeaderSecondKey(event);
 				if (second === undefined) return;
-				const entry = DEFAULT_LEADER_ENTRIES.find((item) => item.key === second);
+				const entry = resolveLeaderEntry(second);
 				if (entry !== undefined) {
 					runDispatchedCommand(entry.commandId, entry.args);
 				}
 				return;
 			}
 
-			// If Pi Roam's native pending step is active, let Pi Roam's dispatcher handle the second key.
+			// If Pi Roam's native pending step is active (e.g. mod+;), let Pi Roam's dispatcher handle the second key.
 			if (document.querySelector("[data-key-pending]") !== null) {
 				return;
 			}
 
 			const active = document.activeElement;
 			const prompt = findComposerPrompt();
+			const inOverlay = isInsideOverlay(active);
+
+			// 2b. Ctrl+Space anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
+			if (
+				!inOverlay &&
+				event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				!event.shiftKey &&
+				(event.code === "Space" || event.key === " ")
+			) {
+				event.preventDefault();
+				event.stopPropagation();
+				setLeaderPending(true);
+				return;
+			}
+
+			// 2c. Direct pane & tab navigation chords (Ctrl+h/j/k/l and Shift+Left/Right) work from any pane, including Composer & Terminal.
+			if (
+				!inOverlay &&
+				event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				!event.shiftKey &&
+				(event.key === "h" || event.key === "j" || event.key === "k" || event.key === "l")
+			) {
+				const dir: PaneDirection =
+					event.key === "h" ? "left" : event.key === "l" ? "right" : event.key === "k" ? "up" : "down";
+				if (focusPaneInDirection(store.tabs, dir) || runDispatchedCommand(`pi.layout.focus-${dir}`)) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+			}
+
+			if (
+				!inOverlay &&
+				event.shiftKey &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey &&
+				(event.key === "ArrowLeft" || event.key === "ArrowRight")
+			) {
+				const delta = event.key === "ArrowLeft" ? -1 : 1;
+				if (
+					stepSessionTab(store.tabs, delta) ||
+					runDispatchedCommand(delta < 0 ? "pi.layout.previous-tab" : "pi.layout.next-tab")
+				) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+			}
 
 			// 3. Inside the Composer prompt: run Vim state machine.
 			if (prompt !== null && active !== null && (active === prompt || prompt.contains(active))) {
@@ -354,7 +481,6 @@ function VimPageHold() {
 				});
 				if (!stepped.handled) return;
 
-				// In Insert mode, if the draft is empty and the agent is running, let Escape also reach Pi Roam's Stop command after switching to Normal mode.
 				event.preventDefault();
 				event.stopPropagation();
 				setVimState(stepped.state);
@@ -370,10 +496,16 @@ function VimPageHold() {
 						setLeaderPending(true);
 						break;
 					case "scroll-transcript":
-						scrollTranscriptByHalfPage(stepped.effect.direction);
+						scrollActivePaneByHalfPage(stepped.effect.direction);
+						break;
+					case "switch-tab":
+						runDispatchedCommand(
+							stepped.effect.direction === "prev" ? "pi.layout.previous-tab" : "pi.layout.next-tab",
+						);
 						break;
 					case "blur-to-transcript":
 						prompt.blur();
+						focusPaneDom("transcript" as PaneId);
 						break;
 					case "none":
 						break;
@@ -381,23 +513,40 @@ function VimPageHold() {
 				return;
 			}
 
-			// 4. Outside any text field: Transcript Normal mode keys (j/k, Ctrl+d/u, gg/G, H/L, za).
-			if (isTextField(active)) return;
+			// 4. Outside any text field: Normal mode keys (<Space>, j/k, Ctrl+d/u, gg/G, gt/gT, H/L).
+			if (isTextField(active) || inOverlay) return;
 			if (event.metaKey || event.altKey) return;
 
 			if (event.ctrlKey && (event.key === "d" || event.key === "u")) {
 				event.preventDefault();
-				scrollTranscriptByHalfPage(event.key === "u" ? "up" : "down");
+				scrollActivePaneByHalfPage(event.key === "u" ? "up" : "down");
 				return;
 			}
 
 			if (event.ctrlKey) return;
 
+			if (event.key === " " && !event.shiftKey) {
+				event.preventDefault();
+				event.stopPropagation();
+				setLeaderPending(true);
+				return;
+			}
+
 			if (transcriptGPending.current) {
 				transcriptGPending.current = false;
 				if (event.key === "g") {
 					event.preventDefault();
-					scrollTranscriptToEdge("top");
+					scrollActivePaneToEdge("top");
+					return;
+				}
+				if (event.key === "t") {
+					event.preventDefault();
+					runDispatchedCommand("pi.layout.next-tab");
+					return;
+				}
+				if (event.key === "T") {
+					event.preventDefault();
+					runDispatchedCommand("pi.layout.previous-tab");
 					return;
 				}
 			}
@@ -405,15 +554,15 @@ function VimPageHold() {
 			switch (event.key) {
 				case "j":
 					event.preventDefault();
-					scrollTranscriptLines(1);
+					scrollActivePaneLines(1);
 					break;
 				case "k":
 					event.preventDefault();
-					scrollTranscriptLines(-1);
+					scrollActivePaneLines(-1);
 					break;
 				case "G":
 					event.preventDefault();
-					scrollTranscriptToEdge("bottom");
+					scrollActivePaneToEdge("bottom");
 					break;
 				case "g":
 					event.preventDefault();
@@ -430,12 +579,45 @@ function VimPageHold() {
 			}
 		};
 
+		const onFocusIn = (event: FocusEvent) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			if (target.closest("[data-pane-kept]") !== null) return;
+			const paneBody = target.closest<HTMLElement>("[data-pane-body][data-pane]");
+			const domPane = paneBody?.dataset.pane as PaneId | undefined;
+			if (domPane !== undefined && isTextField(target)) {
+				if (store.tabs !== undefined && store.tabs.shown !== domPane) {
+					store.tabs.show(domPane);
+				}
+			}
+			const prompt = findComposerPrompt();
+			if (prompt !== null && target !== prompt && !prompt.contains(target) && store.vimState.mode !== "normal") {
+				setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+			}
+		};
+
+		const onTabClick = (event: MouseEvent) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const tabEl = target.closest<HTMLElement>("[data-pane-tab]");
+			if (tabEl !== null && target.closest("[data-pane-close]") === null) {
+				const paneId = tabEl.dataset.paneTab as PaneId | undefined;
+				if (paneId !== undefined) {
+					focusPaneDom(paneId);
+				}
+			}
+		};
+
 		const cancelLeader = () => setLeaderPending(false);
 		window.addEventListener("keydown", onKeyDown, true);
 		window.addEventListener("pointerdown", cancelLeader, true);
+		window.addEventListener("focusin", onFocusIn, true);
+		window.addEventListener("click", onTabClick, true);
 		return () => {
 			window.removeEventListener("keydown", onKeyDown, true);
 			window.removeEventListener("pointerdown", cancelLeader, true);
+			window.removeEventListener("focusin", onFocusIn, true);
+			window.removeEventListener("click", onTabClick, true);
 		};
 	}, [hints, hintInput, leaderPending, runDispatchedCommand]);
 
@@ -501,7 +683,177 @@ function findComposerPrompt(): HTMLElement | null {
 	return document.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
 }
 
-function findTranscriptScrollContainer(): HTMLElement | null {
+function isInsideOverlay(element: Element | null): boolean {
+	if (element === null) return false;
+	return (
+		element.closest(
+			'[data-command-scope="overlay"], [data-command-menu], [role="dialog"], [role="menu"], [role="listbox"]',
+		) !== null
+	);
+}
+
+function getEffectiveFocusedPane(tabs: SessionTabs | undefined): PaneId | undefined {
+	const active = document.activeElement;
+	if (active instanceof Element && active.closest("[data-pane-kept]") === null) {
+		const paneBody = active.closest<HTMLElement>("[data-pane-body][data-pane]");
+		const domPane = paneBody?.dataset.pane as PaneId | undefined;
+		if (domPane !== undefined) return domPane;
+		const tabEl = active.closest<HTMLElement>("[data-pane-tab]");
+		const tabPane = tabEl?.dataset.paneTab as PaneId | undefined;
+		if (tabPane !== undefined) return tabPane;
+	}
+	return tabs?.shown;
+}
+
+function focusPaneDom(targetPane: PaneId): void {
+	const attempt = (): boolean => {
+		const tabEl = document.querySelector<HTMLElement>(`[data-pane-tab="${CSS.escape(targetPane)}"]`);
+		tabEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+		const body = document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(targetPane)}"]`);
+		if (body === null) return false;
+
+		const termInput = body.querySelector<HTMLElement>("[data-terminal-input]:not([readonly])");
+		if (termInput !== null) {
+			termInput.focus({ preventScroll: true });
+			return document.activeElement === termInput;
+		}
+
+		body.focus({ preventScroll: true });
+		return document.activeElement === body;
+	};
+
+	if (attempt()) return;
+	let framesLeft = 4;
+	const tick = () => {
+		if (attempt() || --framesLeft <= 0) return;
+		requestAnimationFrame(tick);
+	};
+	requestAnimationFrame(tick);
+}
+
+function focusSessionPane(tabs: SessionTabs | undefined, targetPane: PaneId): boolean {
+	const active = document.activeElement;
+	if (active instanceof HTMLElement && active !== document.body) {
+		const currentBody = active.closest<HTMLElement>("[data-pane-body][data-pane]");
+		if (currentBody?.dataset.pane !== targetPane || active.closest("[data-pane-tab]") !== null) {
+			active.blur();
+		}
+	}
+	if (store.vimState.mode !== "normal") {
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+	}
+	tabs?.show(targetPane);
+	focusPaneDom(targetPane);
+	return true;
+}
+
+function stepSessionTab(tabs: SessionTabs | undefined, delta: -1 | 1): boolean {
+	if (tabs === undefined) return false;
+	const currentPane = getEffectiveFocusedPane(tabs);
+	const nextPane = resolveNextTabPane(tabs, currentPane, delta);
+	if (nextPane === undefined) return false;
+	return focusSessionPane(tabs, nextPane);
+}
+
+function goToSessionTab(tabs: SessionTabs | undefined, index1Based: number): boolean {
+	if (tabs === undefined) return false;
+	const targetPane = resolveNthTabPane(tabs, index1Based);
+	if (targetPane === undefined) return false;
+	return focusSessionPane(tabs, targetPane);
+}
+
+function collectVisiblePaneBoxes(): PaneBox[] {
+	const elements = Array.from(document.querySelectorAll<HTMLElement>("[data-pane-body][data-pane]"));
+	const boxes: PaneBox[] = [];
+	for (const el of elements) {
+		const pane = el.dataset.pane as PaneId | undefined;
+		if (!pane) continue;
+		const rect = el.getBoundingClientRect();
+		if (rect.width <= 4 || rect.height <= 4) continue;
+		boxes.push({
+			pane,
+			left: rect.left,
+			top: rect.top,
+			right: rect.right,
+			bottom: rect.bottom,
+		});
+	}
+	return boxes;
+}
+
+function focusPaneInDirection(tabs: SessionTabs | undefined, direction: PaneDirection): boolean {
+	const boxes = collectVisiblePaneBoxes();
+	const currentPane = getEffectiveFocusedPane(tabs);
+	if (boxes.length <= 1) {
+		if ((direction === "left" || direction === "right") && tabs !== undefined && tabs.views.length > 1) {
+			return stepSessionTab(tabs, direction === "left" ? -1 : 1);
+		}
+		return false;
+	}
+	const neighbour = chooseNeighbourPane(boxes, currentPane, direction);
+	if (neighbour === undefined) return false;
+	return focusSessionPane(tabs, neighbour);
+}
+
+function runToggleSidePart(tabs: SessionTabs, part: string): void {
+	const outcome = toggleSidePart(tabs, part);
+	if (outcome === "opened") {
+		const paneId = `side:${part}` as PaneId;
+		if (store.vimState.mode !== "normal") {
+			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+		}
+		focusPaneDom(paneId);
+	} else {
+		requestAnimationFrame(() => {
+			const nextShown = store.tabs?.shown ?? ("transcript" as PaneId);
+			focusPaneDom(nextShown);
+		});
+	}
+}
+
+function isScrollableElement(el: HTMLElement): boolean {
+	if (el.scrollHeight <= el.clientHeight + 4) return false;
+	const overflowY = window.getComputedStyle(el).overflowY;
+	return overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+}
+
+function findScrollContainerIn(root: HTMLElement): HTMLElement | null {
+	const selectable = root.querySelector<HTMLElement>("[data-selectable]");
+	if (selectable !== null) {
+		let node: HTMLElement | null = selectable;
+		while (node !== null && node !== root.parentElement) {
+			if (node.scrollHeight > node.clientHeight + 4) return node;
+			node = node.parentElement;
+		}
+	}
+	let best: HTMLElement | null = null;
+	let bestArea = 0;
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+	let current: Node | null = walker.currentNode;
+	while (current !== null) {
+		if (current instanceof HTMLElement && isScrollableElement(current)) {
+			const area = current.clientWidth * current.clientHeight;
+			if (area > bestArea) {
+				best = current;
+				bestArea = area;
+			}
+		}
+		current = walker.nextNode();
+	}
+	if (best !== null) return best;
+	return root.scrollHeight > root.clientHeight + 4 ? root : null;
+}
+
+function findActiveScrollContainer(): HTMLElement | null {
+	const currentPane = getEffectiveFocusedPane(store.tabs);
+	if (currentPane !== undefined) {
+		const body = document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(currentPane)}"]`);
+		if (body !== null) {
+			const inBody = findScrollContainerIn(body);
+			if (inBody !== null) return inBody;
+		}
+	}
 	const selectable = document.querySelector<HTMLElement>("[data-selectable]");
 	if (selectable !== null) {
 		let node: HTMLElement | null = selectable;
@@ -513,21 +865,21 @@ function findTranscriptScrollContainer(): HTMLElement | null {
 	return document.querySelector<HTMLElement>('[data-coding-area] [style*="overflow"]');
 }
 
-function scrollTranscriptByHalfPage(direction: "up" | "down"): void {
-	const container = findTranscriptScrollContainer();
+function scrollActivePaneByHalfPage(direction: "up" | "down"): void {
+	const container = findActiveScrollContainer();
 	if (container === null) return;
 	const delta = Math.max(120, Math.round(container.clientHeight * 0.5));
 	container.scrollBy({ top: direction === "up" ? -delta : delta, behavior: "smooth" });
 }
 
-function scrollTranscriptLines(lines: number): void {
-	const container = findTranscriptScrollContainer();
+function scrollActivePaneLines(lines: number): void {
+	const container = findActiveScrollContainer();
 	if (container === null) return;
 	container.scrollBy({ top: lines * 72, behavior: "smooth" });
 }
 
-function scrollTranscriptToEdge(edge: "top" | "bottom"): void {
-	const container = findTranscriptScrollContainer();
+function scrollActivePaneToEdge(edge: "top" | "bottom"): void {
+	const container = findActiveScrollContainer();
 	if (container === null) return;
 	container.scrollTo({ top: edge === "top" ? 0 : container.scrollHeight, behavior: "smooth" });
 }
@@ -631,9 +983,49 @@ const ALL_SESSION_PLACES = {
 } as const;
 
 const ROLE_PLACES_LIST = ["list"] as const;
+const INBOX_REVISION = ["revision"] as const;
+
+function useWaitingWorkspaces(): ReadonlySet<string> {
+	const hold = useHeld(RequestInbox, {}, INBOX_REVISION);
+	const held = hold.kind === "ready" ? hold.held : undefined;
+	const revision = held?.data.revision;
+	const [waiting, setWaiting] = useState<ReadonlySet<string>>(() => new Set());
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: revision triggers re-read of actionable inbox requests.
+	useEffect(() => {
+		if (held === undefined) return;
+		let active = true;
+		void held.plain.actionablePage({ limit: 100 }, BACKGROUND_CONTEXT).then(
+			(page) => {
+				if (!active) return;
+				setWaiting(new Set(page.rows.map((row) => row.workspace)));
+			},
+			() => {},
+		);
+		return () => {
+			active = false;
+		};
+	}, [held, revision]);
+
+	return waiting;
+}
+
+function statusIconOf(status: SessionStatusKind, hasParent: boolean) {
+	switch (status) {
+		case "waiting":
+			return HowToVoteIcon;
+		case "failed":
+			return ErrorIcon;
+		case "working":
+			return BoltIcon;
+		case "idle":
+			return hasParent ? ForumIcon : ChatBubbleIcon;
+	}
+}
 
 function AllSessionsSwitchPage() {
 	const places = useHeld(RolePlaces, ALL_SESSION_PLACES, ROLE_PLACES_LIST);
+	const waitingWorkspaces = useWaitingWorkspaces();
 	const query = useCommandMenuQuery();
 	const links = useLinks();
 	const errorText = useErrorText();
@@ -647,36 +1039,236 @@ function AllSessionsSwitchPage() {
 	const ranked = places.held.data.list.rows
 		.filter((row) => row.name !== "")
 		.map((row) => {
-			const hint =
+			const status = resolveSessionStatus(row.workspace, row.activity?.attention, waitingWorkspaces);
+			const priority = sessionStatusPriority(status);
+			const badge = sessionStatusBadge(status);
+			const placeHint =
 				row.path.length > 2
 					? row.path
 							.slice(1, -1)
 							.map((part) => part.name)
 							.join(" / ")
 					: undefined;
+			const hintParts = [badge, placeHint].filter((part): part is string => part !== undefined && part !== "");
+			const hint = hintParts.length === 0 ? undefined : hintParts.join(" · ");
 			const titleScore = rankLabel(trimmed, row.name);
 			const hintScore = hint === undefined ? 0 : rankLabel(trimmed, hint);
 			const combinedScore =
 				trimmed === "" ? 1 : Math.max(titleScore, hintScore, rankLabel(trimmed, `${hint ?? ""} ${row.name}`));
 			return {
 				row,
+				status,
+				priority,
 				hint,
+				hasParent: placeHint !== undefined,
 				score: combinedScore,
 				touchedAt: row.activity?.touchedAt ?? NO_TIME,
 			};
 		})
 		.filter(({ score }) => score > 0)
-		.sort((a, b) => b.score - a.score || b.touchedAt - a.touchedAt);
+		.sort((a, b) => a.priority - b.priority || b.score - a.score || b.touchedAt - a.touchedAt);
+
+	const waitingItems = ranked.filter((item) => item.status === "waiting");
+	const activeItems = ranked.filter((item) => item.status === "working" || item.status === "failed");
+	const idleItems = ranked.filter((item) => item.status === "idle");
 
 	return (
-		<CommandGroup title={messages.message("allSessionsGroup")}>
-			{ranked.map(({ row, hint }) => (
+		<>
+			{waitingItems.length > 0 ? (
+				<CommandGroup title={messages.message("waitingSessionsGroup")}>
+					{waitingItems.map(({ row, hint, status, hasParent }) => (
+						<CommandItem
+							hint={hint}
+							icon={statusIconOf(status, hasParent)}
+							key={row.workspace}
+							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							title={row.name}
+						/>
+					))}
+				</CommandGroup>
+			) : null}
+			{activeItems.length > 0 ? (
+				<CommandGroup title={messages.message("workingSessionsGroup")}>
+					{activeItems.map(({ row, hint, status, hasParent }) => (
+						<CommandItem
+							hint={hint}
+							icon={statusIconOf(status, hasParent)}
+							key={row.workspace}
+							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							title={row.name}
+						/>
+					))}
+				</CommandGroup>
+			) : null}
+			{idleItems.length > 0 || (waitingItems.length === 0 && activeItems.length === 0) ? (
+				<CommandGroup title={messages.message("allSessionsGroup")}>
+					{idleItems.map(({ row, hint, status, hasParent }) => (
+						<CommandItem
+							hint={hint}
+							icon={statusIconOf(status, hasParent)}
+							key={row.workspace}
+							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							title={row.name}
+						/>
+					))}
+				</CommandGroup>
+			) : null}
+		</>
+	);
+}
+
+const ALL_CONTAINERS = {
+	containers: true,
+	activity: true,
+} as const;
+
+const PlacesNodeSchema = obj(
+	{
+		workspace: str(),
+		kind: str(),
+		parent: str(),
+		name: str(),
+		repos: arr(str()),
+	},
+	{ open: true },
+);
+
+const PlacesIndexKind = plugin("pedroklein.places").thing("index", {
+	version: 5,
+	state: {},
+	methods: {
+		graph: method(obj({}), arr(PlacesNodeSchema)),
+	},
+	ticks: {
+		read: {
+			label: messages.message("allProjectsGroup"),
+			gives: ["graph"],
+			atLeast: viewer,
+		},
+	},
+	seed: { name: "Workstreams index", input: {} },
+});
+
+const NO_THING_READ = [] as const;
+
+function useWorkstreamReposByWorkspace(): ReadonlyMap<WorkspaceId, readonly string[]> {
+	const listed = useThings(PI_WORKSPACE, { kind: PlacesIndexKind });
+	const indexId =
+		listed.kind === "ready"
+			? listed.rows.map((row) => idOf(PlacesIndexKind, row)).find((id) => id !== undefined)
+			: undefined;
+	const held = useThing(PlacesIndexKind, PI_WORKSPACE, indexId, NO_THING_READ);
+	const read = held.kind === "ready" ? held.held.can.read : undefined;
+	const [reposByWorkspace, setReposByWorkspace] = useState<ReadonlyMap<WorkspaceId, readonly string[]>>(
+		() => new Map(),
+	);
+
+	useEffect(() => {
+		if (read === undefined) return;
+		let active = true;
+		void read.graph({}, BACKGROUND_CONTEXT).then(
+			(nodes) => {
+				if (!active) return;
+				const next = new Map<WorkspaceId, readonly string[]>();
+				for (const node of nodes) {
+					if (node.repos.length > 0) {
+						next.set(node.workspace as WorkspaceId, node.repos);
+					}
+				}
+				setReposByWorkspace(next);
+			},
+			() => {},
+		);
+		return () => {
+			active = false;
+		};
+	}, [read]);
+
+	return reposByWorkspace;
+}
+
+function AllProjectsSwitchPage() {
+	const held = useRolePlaces(PI_WORKSPACE, ALL_CONTAINERS);
+	const sessions = useHeld(RolePlaces, ALL_SESSION_PLACES, ROLE_PLACES_LIST);
+	const waitingWorkspaces = useWaitingWorkspaces();
+	const reposByWorkspace = useWorkstreamReposByWorkspace();
+	const query = useCommandMenuQuery();
+	const links = useLinks();
+	const names = useNames();
+	const iconOf = useKindIcon();
+	const errorText = useErrorText();
+
+	const placeStatusByWorkspace = useMemo(() => {
+		const map = new Map<WorkspaceId, SessionStatusKind>();
+		if (sessions.kind !== "ready") return map;
+		for (const s of sessions.held.data.list.rows) {
+			const status = resolveSessionStatus(s.workspace, s.activity?.attention, waitingWorkspaces);
+			if (status === "idle") continue;
+			for (const ancestor of s.path.slice(1, -1)) {
+				const prev = map.get(ancestor.workspace);
+				if (prev === undefined || sessionStatusPriority(status) < sessionStatusPriority(prev)) {
+					map.set(ancestor.workspace, status);
+				}
+			}
+		}
+		return map;
+	}, [sessions, waitingWorkspaces]);
+
+	if (held.kind === "loading") return null;
+	if (held.kind === "failed") {
+		return <CommandGroup title={messages.message("errorText", errorText(held.error))}>{null}</CommandGroup>;
+	}
+
+	const trimmed = query.trim();
+	const ranked = held.rows
+		.filter((row) => row.path.length > 1)
+		.map((row) => {
+			const label = names.place(row.kind, row.name);
+			const status = placeStatusByWorkspace.get(row.workspace) ?? "idle";
+			const priority = sessionStatusPriority(status);
+			const badge = sessionStatusBadge(status);
+			const repos = reposByWorkspace.get(row.workspace) ?? [];
+			const shortRepos = repos.map((r) => r.split("/").slice(-2).join("/"));
+			const above = row.path
+				.slice(1, -1)
+				.map((part) => part.name)
+				.join(" / ");
+			const hintParts = [badge, above, ...shortRepos].filter(
+				(part): part is string => part !== undefined && part !== "",
+			);
+			const hint = hintParts.length === 0 ? undefined : hintParts.join(" · ");
+			const fullPath = row.path
+				.slice(1)
+				.map((part) => part.name)
+				.join(" / ");
+			const repoText = repos.join(" ");
+			const labelScore = rankLabel(trimmed, label);
+			const pathScore = rankLabel(trimmed, fullPath);
+			const repoScore = repoText === "" ? 0 : rankLabel(trimmed, repoText);
+			const hintScore = hint === undefined ? 0 : rankLabel(trimmed, hint);
+			const combinedScore = trimmed === "" ? 1 : Math.max(labelScore, pathScore, repoScore, hintScore);
+			return {
+				row,
+				label,
+				hint,
+				priority,
+				icon: iconOf(row.kind),
+				score: combinedScore,
+				touchedAt: row.activity?.touchedAt ?? NO_TIME,
+			};
+		})
+		.filter(({ score }) => score > 0)
+		.sort((a, b) => a.priority - b.priority || b.score - a.score || b.touchedAt - a.touchedAt || a.label.localeCompare(b.label));
+
+	return (
+		<CommandGroup title={messages.message("allProjectsGroup")}>
+			{ranked.map(({ row, label, hint, icon }) => (
 				<CommandItem
 					hint={hint}
-					icon={hint === undefined ? ChatBubbleIcon : ForumIcon}
+					icon={icon}
 					key={row.workspace}
 					onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
-					title={row.name}
+					title={label}
 				/>
 			))}
 		</CommandGroup>

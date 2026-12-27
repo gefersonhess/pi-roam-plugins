@@ -9,6 +9,7 @@ import {
 	DescriptionIcon,
 	EditIcon,
 	FolderIcon,
+	FolderOpenIcon,
 	InfoIcon,
 	TerminalIcon,
 } from "@earendil-works/pi-roam/v1/web";
@@ -23,6 +24,16 @@ export const PART_FILES = "pi.files.pane";
 export const PART_TRAIL = "gefersonhess.trail.pane";
 export const PART_INFO = "pi.debug.session-info";
 
+export type PaneDirection = "left" | "right" | "up" | "down";
+
+export interface PaneBox {
+	readonly pane: PaneId;
+	readonly left: number;
+	readonly top: number;
+	readonly right: number;
+	readonly bottom: number;
+}
+
 /** Switch session across all projects and workstreams. */
 export const SwitchAllSessions: Command = {
 	id: vimPlugin.id("switch-session"),
@@ -30,6 +41,15 @@ export const SwitchAllSessions: Command = {
 	priority: 2,
 	icon: ChatBubbleIcon,
 	keys: ["ctrl+space space", "space space"],
+};
+
+/** Switch project, workstream, or repo across the entire Pi. */
+export const SwitchProject: Command = {
+	id: vimPlugin.id("switch-project"),
+	title: messages.message("switchProject"),
+	priority: 2,
+	icon: FolderOpenIcon,
+	keys: ["ctrl+space w", "space w", "ctrl+space .", "space ."],
 };
 
 /** Toggle the Git Changes side pane. */
@@ -106,6 +126,7 @@ export const YankAnswer: Command = {
 
 export const VIM_COMMANDS: readonly Command[] = [
 	SwitchAllSessions,
+	SwitchProject,
 	ToggleChanges,
 	ToggleTerminal,
 	ToggleFiles,
@@ -141,4 +162,103 @@ export function toggleSidePart(
 	}
 	tabs.open({ kind: "part", part });
 	return "opened";
+}
+
+export function resolveNextTabPane(
+	tabs: Pick<SessionTabs, "views" | "shown">,
+	currentPane: PaneId | undefined,
+	delta: -1 | 1,
+): PaneId | undefined {
+	const { views } = tabs;
+	if (views.length <= 1) return undefined;
+	const active = currentPane ?? tabs.shown;
+	const idx = views.findIndex((v) => v.pane === active);
+	const start = idx === -1 ? 0 : idx;
+	const nextIndex = (start + delta + views.length) % views.length;
+	return views[nextIndex]?.pane;
+}
+
+export function resolveNthTabPane(
+	tabs: Pick<SessionTabs, "views">,
+	index1Based: number,
+): PaneId | undefined {
+	if (index1Based < 1 || index1Based > tabs.views.length) return undefined;
+	return tabs.views[index1Based - 1]?.pane;
+}
+
+export function chooseNeighbourPane(
+	boxes: readonly PaneBox[],
+	currentPane: PaneId | undefined,
+	direction: PaneDirection,
+): PaneId | undefined {
+	if (boxes.length <= 1) return undefined;
+	const current = boxes.find((b) => b.pane === currentPane) ?? boxes[0];
+	if (current === undefined) return undefined;
+	const cx = (current.left + current.right) / 2;
+	const cy = (current.top + current.bottom) / 2;
+
+	let best: PaneBox | undefined;
+	let bestScore = Number.POSITIVE_INFINITY;
+
+	for (const candidate of boxes) {
+		if (candidate.pane === current.pane) continue;
+		const tx = (candidate.left + candidate.right) / 2;
+		const ty = (candidate.top + candidate.bottom) / 2;
+		const dx = tx - cx;
+		const dy = ty - cy;
+
+		if (direction === "left" && dx >= -4) continue;
+		if (direction === "right" && dx <= 4) continue;
+		if (direction === "up" && dy >= -4) continue;
+		if (direction === "down" && dy <= 4) continue;
+
+		const primary = direction === "left" || direction === "right" ? Math.abs(dx) : Math.abs(dy);
+		const ortho = direction === "left" || direction === "right" ? Math.abs(dy) : Math.abs(dx);
+		const score = primary + ortho * 2;
+		if (score < bestScore) {
+			bestScore = score;
+			best = candidate;
+		}
+	}
+
+	return best?.pane;
+}
+
+export type SessionStatusKind = "waiting" | "failed" | "working" | "idle";
+
+export function resolveSessionStatus(
+	workspace: string,
+	attention: "failed" | "needs-you" | "none" | "working" | undefined,
+	waitingWorkspaces: ReadonlySet<string>,
+): SessionStatusKind {
+	if (waitingWorkspaces.has(workspace) || attention === "needs-you") return "waiting";
+	if (attention === "failed") return "failed";
+	if (attention === "working") return "working";
+	return "idle";
+}
+
+export function sessionStatusPriority(status: SessionStatusKind): number {
+	switch (status) {
+		case "waiting":
+			return 0;
+		case "failed":
+			return 1;
+		case "working":
+			return 2;
+		case "idle":
+			return 3;
+	}
+}
+
+export function sessionStatusBadge(status: SessionStatusKind): string | undefined {
+	switch (status) {
+		case "waiting":
+			return "Waiting";
+		case "failed":
+			return "Failed";
+		case "working":
+			return "Working";
+		case "idle":
+			return undefined;
+	}
 }
