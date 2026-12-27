@@ -6,6 +6,49 @@ Portable Pi Roam plugins by `@gefersonhess`.
 
 ## Plugins
 
-- **`gefersonhess.workbench`** (`plugins/workbench`): Wide conversation column, full-width left-accented user prompts, quiet code fences, hidden `$` spend figure, and compact inline file links.
-- **`gefersonhess.lsp`** (`plugins/lsp`): Language server diagnostics, hover, definition, references, and document symbols backed by `lsp.json` (`gopls`, `vtsls`, `pyright`, `rust-analyzer`).
-- **`gefersonhess.vim`** (`plugins/vim`): Modal Vim editing in the composer, transcript navigation, jump hints, Which-Key leader popup and side-pane toggles.
+| Plugin | Folder | Description |
+| :--- | :--- | :--- |
+| **`gefersonhess.vim`** | [`plugins/vim`](plugins/vim/README.md) | Modal Vim editing in the composer, transcript navigation (`j/k`, `Ctrl+u/d`, `gg/G`, `H/L`), home-row jump hints (`f`), a live Which-Key leader popup (`<Space>` / `Ctrl+Space`), global session & project switchers, side-pane toggles, and `pedroklein.annotate` integration. |
+| **`gefersonhess.workbench`** | [`plugins/workbench`](plugins/workbench/README.md) | Wide conversation column, full-width left-accented user prompts, quiet code fences, compact inline file links, and smart sidebar filtering with single-child place chain flattening. |
+| **`gefersonhess.lsp`** | [`plugins/lsp`](plugins/lsp/README.md) | Language server diagnostics, hover, definition, references, and document symbols backed by `lsp.json` (`gopls`, `vtsls`, `pyright`, `rust-analyzer`). |
+
+---
+
+## Installation
+
+You can install these plugins directly from GitHub in Pi Roam or from a local checkout.
+
+### Option 1: Install from the Pi Roam Plugins UI
+1. Open the **Plugins** app in Pi Roam (click the Plugins icon in the top bar or run `Cmd+K` → **Plugins**).
+2. Click **Add plugin** and enter:
+   ```text
+   https://github.com/gefersonhess/pi-roam-plugins
+   ```
+3. Enable the plugins you want (`Vim`, `Workbench`, `LSP`) and click **Apply**.
+
+### Option 2: Install from a Local Checkout (Symlink)
+Clone the repository and symlink the plugin folders into your Pi Roam server's `plugins/` directory (`~/.config/pi/server/default/plugins/`):
+
+```sh
+git clone https://github.com/gefersonhess/pi-roam-plugins.git ~/Documents/github/pi-roam-plugins
+mkdir -p ~/.config/pi/server/default/plugins
+
+ln -sfn ~/Documents/github/pi-roam-plugins/plugins/vim ~/.config/pi/server/default/plugins/vim
+ln -sfn ~/Documents/github/pi-roam-plugins/plugins/workbench ~/.config/pi/server/default/plugins/workbench
+ln -sfn ~/Documents/github/pi-roam-plugins/plugins/lsp ~/.config/pi/server/default/plugins/lsp
+
+pi-roam apply
+```
+
+---
+
+## Configuring Keybindings (`gefersonhess.vim`)
+
+Every command and motion registered by `gefersonhess.vim` is a native Pi Roam `Command`, and the Which-Key popup (`<Space>` / `Ctrl+Space`) automatically reflects your live effective keybindings:
+
+1. **In the UI (No JSON required)**:
+   - Press **`<Space> ?`** (or **`Ctrl+Space ?`**) from anywhere, or open **Your preferences → Keyboard shortcuts** (`?modal=pi.chrome.me/keys`) and search for **`Vim`**.
+   - Click any command to record a new key or two-step chord (e.g. `space b`), or remove a default key.
+   - Any `<Space> <key>` or `Ctrl+Space <key>` chord you bind to **any** Pi Roam command automatically appears in the Which-Key popup.
+2. **In `keybindings.json` (`~/.config/pi/server/default/keybindings.json`)**:
+   - See [`plugins/vim/README.md`](plugins/vim/README.md#configuring-keybindings) for a complete, ready-to-copy `keybindings.json` template covering session switching, tmux/Herdr pane splits & focus, tab navigation, side-pane toggles, and Annotate shortcuts.

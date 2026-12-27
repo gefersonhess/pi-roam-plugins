@@ -233,7 +233,7 @@ export const EditVimKeybindings: Command = {
 	id: vimPlugin.id("edit-keybindings"),
 	title: messages.message("editVimKeybindings"),
 	icon: KeyboardIcon,
-	keys: ["ctrl+space ?", "space ?"],
+	keys: ["ctrl+space shift+/", "space shift+/"],
 };
 
 export const VIM_COMMANDS: readonly Command[] = [
