@@ -1,6 +1,6 @@
 {
 	"name": "@gefersonhess/pi-roam-vim",
-	"version": "0.1.0",
+	"version": "0.3.0",
 	"private": true,
 	"description": "Modal Vim editing in the composer, transcript navigation, jump hints, Which-Key leader popup and side-pane toggles.",
 	"license": "MIT",

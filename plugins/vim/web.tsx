@@ -72,7 +72,10 @@ import {
 	chooseNeighbourPane,
 	EditVimKeybindings,
 	FocusComposer,
+	FocusRequest,
 	JumpHints,
+	LeaveTerminal,
+	NextMessage,
 	PART_CHANGES,
 	PART_FILES,
 	PART_INFO,
@@ -80,6 +83,7 @@ import {
 	PART_TRAIL,
 	type PaneBox,
 	type PaneDirection,
+	PrevMessage,
 	ReviewNotes,
 	registerVimCommands,
 	resolveNextTabPane,
@@ -106,10 +110,13 @@ import {
 	YankAnswer,
 	YankCode,
 } from "./src/commands.ts";
-import { collectHintTargets, type HintTarget } from "./src/jump-hints.ts";
+import { collectHintTargets, type HintTarget, pressHintElement, topmostVisibleOverlay } from "./src/jump-hints.ts";
 import {
+	INSERT_ESCAPE_KEYS,
 	INSERT_LEADER_KEYS,
+	InsertEscapeKey,
 	InsertLeaderKey,
+	insertEscapePair,
 	insertLeaderDisplayLabel,
 	LEADER_KEYS,
 	LeaderKey,
@@ -117,7 +124,21 @@ import {
 	leaderEventKey,
 	matchesInsertLeader,
 } from "./src/preferences.ts";
-import { INITIAL_VIM_STATE, stepVim, type VimMode, type VimState } from "./src/vim-engine.ts";
+import {
+	activeChoiceContainer,
+	currentFocusedControl,
+	focusChoiceControl,
+	focusNextAgentRequest,
+	isOnFramedField,
+	isTypingControl,
+	pickChoiceControl,
+	pressOrSubmitChoiceControl,
+	requestContaining,
+	stepChoiceControl,
+	stepChoiceControlBeside,
+	writeInChoiceField,
+} from "./src/request-nav.ts";
+import { accumulateCount, INITIAL_VIM_STATE, resolveCount, stepVim, type VimState } from "./src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
 	groupWhichKeyEntries,
@@ -128,14 +149,20 @@ import "./vim.css";
 
 interface SharedStore {
 	tabs: SessionTabs | undefined;
+	composersCount: number;
+	inTerminal: boolean;
 	vimState: VimState;
+	transcriptPending: string;
 	toast: string | null;
 	listeners: Set<() => void>;
 }
 
 const store: SharedStore = {
 	tabs: undefined,
+	composersCount: 0,
+	inTerminal: false,
 	vimState: INITIAL_VIM_STATE,
+	transcriptPending: "",
 	toast: null,
 	listeners: new Set(),
 };
@@ -163,6 +190,18 @@ function setVimState(next: VimState): void {
 	notifyStore();
 }
 
+function setTranscriptPending(next: string): void {
+	if (store.transcriptPending === next) return;
+	store.transcriptPending = next;
+	notifyStore();
+}
+
+function setInTerminal(next: boolean): void {
+	if (store.inTerminal === next) return;
+	store.inTerminal = next;
+	notifyStore();
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function showToast(text: string): void {
 	store.toast = text;
@@ -173,6 +212,8 @@ function showToast(text: string): void {
 		notifyStore();
 	}, 1800);
 }
+
+const INSERT_ESCAPE_MS = 200;
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
@@ -190,6 +231,13 @@ export default defineFacet((_host, self) => {
 		description: messages.message("insertLeaderKeyDescription"),
 		group: messages.message("vimPreferencesGroup"),
 		component: InsertLeaderKeyPicker,
+	});
+	preferenceView(self, {
+		preference: InsertEscapeKey,
+		title: messages.message("insertEscapeKeyTitle"),
+		description: messages.message("insertEscapeKeyDescription"),
+		group: messages.message("vimPreferencesGroup"),
+		component: InsertEscapeKeyPicker,
 	});
 	composerPart(self, {
 		slot: "footer",
@@ -251,39 +299,78 @@ function InsertLeaderKeyPicker(named: PreferenceControlProps) {
 	);
 }
 
-function ComposerVimFooter() {
+function InsertEscapeKeyPicker(named: PreferenceControlProps) {
+	const [insertEscapeKey, set] = usePreference(InsertEscapeKey);
 	const { t } = useMessages(messages);
-	const tabs = useSessionTabs();
-	useLayoutEffect(() => {
-		store.tabs = tabs;
-		notifyStore();
-		return () => {
-			if (store.tabs === tabs) {
-				store.tabs = undefined;
-				notifyStore();
-			}
-		};
-	}, [tabs]);
+	const labelFor = (value: (typeof INSERT_ESCAPE_KEYS)[number]): string => {
+		switch (value) {
+			case "none":
+				return t("insertEscapeNone");
+			case "jk":
+				return t("insertEscapeJk");
+			case "kj":
+				return t("insertEscapeKj");
+			case "jj":
+				return t("insertEscapeJj");
+		}
+	};
+	return (
+		<PreferenceChoice
+			data={{ "data-preference-choice": InsertEscapeKey.name }}
+			onPick={set}
+			options={INSERT_ESCAPE_KEYS.map((value) => ({ value, label: labelFor(value) }))}
+			value={insertEscapeKey}
+			{...named}
+		/>
+	);
+}
 
+function ModeBadgePill() {
+	const { t } = useMessages(messages);
 	const vimState = useSyncExternalStore(subscribeStore, () => store.vimState);
+	const inTerminal = useSyncExternalStore(subscribeStore, () => store.inTerminal);
+	const transcriptPending = useSyncExternalStore(subscribeStore, () => store.transcriptPending);
 	const toast = useSyncExternalStore(subscribeStore, () => store.toast);
 
+	const effectiveMode = inTerminal ? "terminal" : vimState.mode;
 	const modeLabel =
-		vimState.mode === "normal"
-			? t("modeNormal")
-			: vimState.mode === "visual"
-				? t("modeVisual")
-				: vimState.mode === "visual-line"
-					? t("modeVisualLine")
-					: t("modeInsert");
+		effectiveMode === "terminal"
+			? t("modeTerminal")
+			: effectiveMode === "normal"
+				? t("modeNormal")
+				: effectiveMode === "visual"
+					? t("modeVisual")
+					: effectiveMode === "visual-line"
+						? t("modeVisualLine")
+						: t("modeInsert");
+
+	const pendingText = `${vimState.pendingCount ?? ""}${vimState.pendingOp}${transcriptPending}`;
 
 	return (
-		<span className="pi-vim-badge" data-mode={vimState.mode} data-vim-badge="">
+		<span className="pi-vim-badge" data-mode={effectiveMode} data-vim-badge="">
 			<span>{modeLabel}</span>
-			{vimState.pendingOp !== "" ? <span className="pi-vim-op">{vimState.pendingOp}</span> : null}
+			{pendingText !== "" ? <span className="pi-vim-op">{pendingText}</span> : null}
 			{toast !== null ? <span className="pi-vim-toast">{toast}</span> : null}
 		</span>
 	);
+}
+
+function ComposerVimFooter() {
+	const tabs = useSessionTabs();
+	useLayoutEffect(() => {
+		store.tabs = tabs;
+		store.composersCount += 1;
+		notifyStore();
+		return () => {
+			store.composersCount = Math.max(0, store.composersCount - 1);
+			if (store.tabs === tabs) {
+				store.tabs = undefined;
+			}
+			notifyStore();
+		};
+	}, [tabs]);
+
+	return <ModeBadgePill />;
 }
 
 function VimPageHold() {
@@ -294,12 +381,19 @@ function VimPageHold() {
 	const keyRules = useRegistry(KeyRules);
 	const [leaderKey] = usePreference(LeaderKey);
 	const [insertLeaderKey] = usePreference(InsertLeaderKey);
+	const [insertEscapeKey] = usePreference(InsertEscapeKey);
 	const tabs = useSyncExternalStore(subscribeStore, () => store.tabs);
+	const composersCount = useSyncExternalStore(subscribeStore, () => store.composersCount);
+	const inTerminal = useSyncExternalStore(subscribeStore, () => store.inTerminal);
 	const [leaderPending, setLeaderPending] = useState(false);
 	const [nativePending, setNativePending] = useState(false);
 	const [hints, setHints] = useState<readonly HintTarget[] | null>(null);
 	const [hintInput, setHintInput] = useState("");
 	const transcriptGPending = useRef(false);
+	const transcriptCountRef = useRef("");
+	const insertEscapeAtRef = useRef(0);
+	const terminalBackslashRef = useRef(false);
+	const spacePickedRef = useRef(false);
 
 	// Live effective keybindings from Pi Roam's registry (`Commands` + `KeyRules`: defaults + keybindings.json + user UI overrides).
 	const liveLeader = useMemo(() => {
@@ -325,6 +419,8 @@ function VimPageHold() {
 	const matchScrollHalfDown = useKeyMatch(ScrollHalfDown);
 	const matchScrollHalfUp = useKeyMatch(ScrollHalfUp);
 	const matchScrollBottom = useKeyMatch(ScrollBottom);
+	const matchPrevMessage = useKeyMatch(PrevMessage);
+	const matchNextMessage = useKeyMatch(NextMessage);
 
 	// Switch session across all projects and workstreams.
 	useCommand(SwitchAllSessions, () => ({ page: <AllSessionsSwitchPage /> }));
@@ -377,7 +473,7 @@ function VimPageHold() {
 	useCommand(FocusComposer, () => {
 		const prompt = findComposerPrompt();
 		if (prompt !== null) {
-			setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+			setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
 			prompt.focus();
 			const transcriptPane = "transcript" as PaneId;
 			if (store.tabs !== undefined && store.tabs.shown !== transcriptPane) {
@@ -387,6 +483,23 @@ function VimPageHold() {
 				});
 			}
 		}
+	});
+
+	useCommand(FocusRequest, () => {
+		const prompt = findComposerPrompt();
+		if (prompt !== null && document.activeElement !== null && prompt.contains(document.activeElement)) {
+			prompt.blur();
+		}
+		if (store.vimState.mode !== "normal") {
+			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+		}
+		if (!focusNextAgentRequest(document)) {
+			showToast(t("noOpenRequests"));
+		}
+	});
+
+	useCommand(LeaveTerminal, () => {
+		leaveTerminalToNormal();
 	});
 
 	useCommand(JumpHints, () => {
@@ -438,6 +551,12 @@ function VimPageHold() {
 	});
 	useCommand(ScrollBottom, () => {
 		scrollActivePaneToEdge("bottom");
+	});
+	useCommand(PrevMessage, () => {
+		stepConversationMessage(-1);
+	});
+	useCommand(NextMessage, () => {
+		stepConversationMessage(1);
 	});
 
 	useCommand(EditVimKeybindings, () => {
@@ -497,6 +616,18 @@ function VimPageHold() {
 			) {
 				const dir = primaryId.slice("pi.layout.focus-".length) as PaneDirection;
 				if (focusPaneInDirection(store.tabs, dir)) return true;
+			} else if (primaryId === vimPlugin.id("focus-request")) {
+				const prompt = findComposerPrompt();
+				if (prompt !== null && document.activeElement !== null && prompt.contains(document.activeElement)) {
+					prompt.blur();
+				}
+				if (store.vimState.mode !== "normal") {
+					setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+				}
+				if (!focusNextAgentRequest(document)) {
+					showToast(t("noOpenRequests"));
+				}
+				return true;
 			}
 
 			const handled = commandsAt(document.activeElement);
@@ -515,12 +646,24 @@ function VimPageHold() {
 			}
 			return false;
 		},
-		[menu],
+		[menu, t],
 	);
 
 	useEffect(() => {
+		const clearTranscriptPending = () => {
+			transcriptGPending.current = false;
+			transcriptCountRef.current = "";
+			setTranscriptPending("");
+		};
+
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.isComposing || event.keyCode === 229) return;
+
+			// 0. Key recorder in Pi Roam's Keyboard Shortcuts UI: never intercept keys while recording a shortcut.
+			const active = document.activeElement;
+			if (active?.closest('[data-key-field], [data-keys-search="keys"]') != null) {
+				return;
+			}
 
 			// 1. Jump hints active: filter or activate hint badge.
 			if (hints !== null) {
@@ -553,8 +696,7 @@ function VimPageHold() {
 								return;
 							}
 						}
-						exact.element.focus();
-						exact.element.click();
+						pressHintElement(exact.element);
 						return;
 					}
 					const remaining = hints.filter((h) => h.label.startsWith(nextInput));
@@ -571,6 +713,12 @@ function VimPageHold() {
 
 			// 2. Leader pending (<Space> or Ctrl+Space): dispatch second step.
 			if (leaderPending) {
+				// Held key (e.g. holding Space) does not trigger double-tap `<Leader><Space>`.
+				if (event.repeat) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
 				if (event.key === "Shift" || event.key === "Control" || event.key === "Alt" || event.key === "Meta") {
 					return;
 				}
@@ -592,9 +740,30 @@ function VimPageHold() {
 				return;
 			}
 
-			const active = document.activeElement;
 			const prompt = findComposerPrompt();
 			const inOverlay = isInsideOverlay(active);
+			const isTerm = active?.closest("[data-terminal-input]") != null;
+
+			// 2-term. Neovim terminal escape (`Ctrl+\ Ctrl+n`): leave terminal to Normal mode on the pane.
+			if (isTerm) {
+				if (terminalBackslashRef.current) {
+					terminalBackslashRef.current = false;
+					if (event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "n") {
+						event.preventDefault();
+						event.stopPropagation();
+						leaveTerminalToNormal();
+						return;
+					}
+				}
+				if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === "\\") {
+					event.preventDefault();
+					event.stopPropagation();
+					terminalBackslashRef.current = true;
+					return;
+				}
+			} else {
+				terminalBackslashRef.current = false;
+			}
 
 			// 2a. Annotate Note Editor (`[data-annotate-editor]`): Tab / Shift+Tab cycles note kinds (Comment, Replace, Remove, Question).
 			const annotateEditor = document.querySelector<HTMLElement>("[data-annotate-editor]");
@@ -642,9 +811,10 @@ function VimPageHold() {
 			}
 
 			// 2b. Configured Insert-mode Leader chord (default Ctrl+Space) anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
-			if (!inOverlay && matchesInsertLeader(event, insertLeaderKey)) {
+			if (!inOverlay && !event.repeat && matchesInsertLeader(event, insertLeaderKey)) {
 				event.preventDefault();
 				event.stopPropagation();
+				clearTranscriptPending();
 				setLeaderPending(true);
 				return;
 			}
@@ -686,11 +856,247 @@ function VimPageHold() {
 				}
 			}
 
-			// 3. Inside the Composer prompt: run Vim state machine.
+			// 2d. Overlay, Menu, Combobox, and Agent Request (`[data-transcript-entry="pi.things.request"]` / `[data-request-pane]`) navigation.
+			const choiceRoot = activeChoiceContainer(document);
+			const inMenu =
+				active?.closest('[role="menu"], [role="listbox"]') != null ||
+				topmostVisibleOverlay(document)?.matches('[role="menu"], [role="listbox"]') === true;
+			const inCombobox = active?.closest('[role="combobox"]') != null;
+
+			if (inOverlay || choiceRoot !== null || inMenu || inCombobox) {
+				// Ctrl+j / Ctrl+n and Ctrl+k / Ctrl+p navigate down/up in command menus, comboboxes, dialogs, and request fields.
+				if (
+					event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey &&
+					!event.shiftKey &&
+					(event.key === "j" || event.key === "n" || event.key === "k" || event.key === "p")
+				) {
+					const down = event.key === "j" || event.key === "n";
+					event.preventDefault();
+					event.stopPropagation();
+					if (inCombobox || inMenu || active?.closest("[data-command-menu]") != null) {
+						dispatchSyntheticArrow(down ? "ArrowDown" : "ArrowUp");
+					} else {
+						stepChoiceControl(down ? 1 : -1, document);
+					}
+					return;
+				}
+
+				// If typing inside a field of a request or dialog: `Escape` or `Ctrl+[` steps out onto its frame first.
+				if (isTypingControl(active) && !inCombobox && active !== prompt && choiceRoot !== null) {
+					const escapePair = insertEscapePair(insertEscapeKey);
+					if (escapePair !== null && !event.ctrlKey && !event.metaKey && !event.altKey) {
+						const [first, second] = escapePair;
+						const quick = performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
+						insertEscapeAtRef.current = 0;
+						if (event.key === second && quick) {
+							event.preventDefault();
+							event.stopPropagation();
+							document.execCommand("delete", false);
+							focusChoiceControl(active);
+							return;
+						}
+						if (event.key === first && !event.repeat) {
+							insertEscapeAtRef.current = performance.now();
+						}
+					}
+					if (event.key === "Escape" || (event.ctrlKey && event.key === "[")) {
+						event.preventDefault();
+						event.stopPropagation();
+						focusChoiceControl(active);
+						return;
+					}
+					return;
+				}
+
+				// Plain keys in a non-typing menu (`[role="menu"], [role="listbox"]`).
+				if (inMenu && !isTypingControl(active) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					if (transcriptGPending.current) {
+						transcriptGPending.current = false;
+						setTranscriptPending("");
+						if (event.key === "g") {
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("Home");
+							return;
+						}
+					}
+					switch (event.key) {
+						case "j":
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("ArrowDown");
+							return;
+						case "k":
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("ArrowUp");
+							return;
+						case "l":
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("ArrowRight");
+							return;
+						case "h":
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("ArrowLeft");
+							return;
+						case "G":
+							event.preventDefault();
+							event.stopPropagation();
+							dispatchSyntheticArrow("End");
+							return;
+						case "g":
+							event.preventDefault();
+							event.stopPropagation();
+							transcriptGPending.current = true;
+							setTranscriptPending("g");
+							return;
+					}
+				}
+
+				// Navigating choices inside an agent request or a dialog sheet (when not typing in a field).
+				if (choiceRoot !== null && !isTypingControl(active) && !event.metaKey && !event.altKey) {
+					if (event.ctrlKey && (event.key === "d" || event.key === "u")) {
+						event.preventDefault();
+						event.stopPropagation();
+						scrollActivePaneByHalfPage(event.key === "u" ? "up" : "down");
+						return;
+					}
+					if (event.key === "Escape" || (event.ctrlKey && event.key === "[")) {
+						if (requestContaining(active) !== null && topmostVisibleOverlay(document) === undefined) {
+							event.preventDefault();
+							event.stopPropagation();
+							focusPaneDom("transcript" as PaneId);
+							return;
+						}
+						return;
+					}
+					if (event.ctrlKey) return;
+
+					if (transcriptGPending.current) {
+						transcriptGPending.current = false;
+						setTranscriptPending("");
+						if (event.key === "g") {
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControl("first", document);
+							return;
+						}
+						if (event.key === "r") {
+							event.preventDefault();
+							event.stopPropagation();
+							focusNextAgentRequest(document);
+							return;
+						}
+					}
+
+					switch (event.key) {
+						case "j":
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControl(1, document);
+							return;
+						case "k":
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControl(-1, document);
+							return;
+						case "h":
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControlBeside("left", document);
+							return;
+						case "l":
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControlBeside("right", document);
+							return;
+						case "G":
+							event.preventDefault();
+							event.stopPropagation();
+							stepChoiceControl("last", document);
+							return;
+						case "g":
+							event.preventDefault();
+							event.stopPropagation();
+							transcriptGPending.current = true;
+							setTranscriptPending("g");
+							return;
+						case " ":
+							event.preventDefault();
+							event.stopPropagation();
+							spacePickedRef.current = true;
+							pickChoiceControl(document);
+							return;
+						case "Enter":
+							if (currentFocusedControl(document) !== null && (isOnFramedField(document) || requestContaining(active) !== null)) {
+								event.preventDefault();
+								event.stopPropagation();
+								pressOrSubmitChoiceControl(document);
+								return;
+							}
+							return;
+						case "i":
+						case "a":
+							if (writeInChoiceField(document)) {
+								event.preventDefault();
+								event.stopPropagation();
+								return;
+							}
+							return;
+						case "f": {
+							const collected = collectHintTargets(document.body, {
+								width: window.innerWidth,
+								height: window.innerHeight,
+							});
+							if (collected.length > 0) {
+								event.preventDefault();
+								event.stopPropagation();
+								setHintInput("");
+								setHints(collected);
+							}
+							return;
+						}
+					}
+				}
+			}
+
+			// 3. Inside the Composer prompt: run Vim state machine (plus optional quick `jk`/`kj`/`jj` insert escape).
 			if (prompt !== null && active !== null && (active === prompt || prompt.contains(active))) {
 				if (prompt.hasAttribute("data-popup-open")) {
 					return;
 				}
+				if (store.vimState.mode === "insert" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					const escapePair = insertEscapePair(insertEscapeKey);
+					if (escapePair !== null) {
+						const [first, second] = escapePair;
+						const quick = performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
+						insertEscapeAtRef.current = 0;
+						if (event.key === second && quick) {
+							event.preventDefault();
+							event.stopPropagation();
+							document.execCommand("delete", false);
+							const afterDelete = readDomBuffer(prompt);
+							const nextCursor = Math.max(0, afterDelete.cursor);
+							setVimState({
+								...store.vimState,
+								mode: "normal",
+								pendingOp: "",
+								pendingCount: "",
+								anchor: null,
+							});
+							applyDomCursor(prompt, nextCursor);
+							return;
+						}
+						if (event.key === first && !event.repeat) {
+							insertEscapeAtRef.current = performance.now();
+						}
+					}
+				}
+
 				const buffer = readDomBuffer(prompt);
 				const stepped = stepVim(
 					store.vimState,
@@ -718,7 +1124,9 @@ function VimPageHold() {
 						applyDomEdit(prompt, stepped.effect.replaceRange, stepped.effect.insertText, stepped.effect.cursor);
 						break;
 					case "leader":
-						setLeaderPending(true);
+						if (!event.repeat) {
+							setLeaderPending(true);
+						}
 						break;
 					case "scroll-transcript":
 						scrollActivePaneByHalfPage(stepped.effect.direction);
@@ -727,6 +1135,12 @@ function VimPageHold() {
 						runDispatchedCommand(
 							stepped.effect.direction === "prev" ? "pi.layout.previous-tab" : "pi.layout.next-tab",
 						);
+						break;
+					case "focus-request":
+						prompt.blur();
+						if (!focusNextAgentRequest(document)) {
+							showToast(t("noOpenRequests"));
+						}
 						break;
 					case "blur-to-transcript":
 						prompt.blur();
@@ -738,27 +1152,39 @@ function VimPageHold() {
 				return;
 			}
 
-			// 4. Outside any text field: Normal mode keys (<Space>, j/k, Ctrl+d/u, gg/G, gt/gT, H/L).
+			// 4. Outside any text field: Normal mode keys (<Space>, counts, j/k, Ctrl+d/u, gg/G, gt/gT, gr, { / }, H/L, rail & file-tree keys).
 			if (isTextField(active) || inOverlay) return;
 			if (event.metaKey || event.altKey) return;
 
 			if (matchScrollHalfDown(event)) {
 				event.preventDefault();
+				clearTranscriptPending();
 				scrollActivePaneByHalfPage("down");
 				return;
 			}
 			if (matchScrollHalfUp(event)) {
 				event.preventDefault();
+				clearTranscriptPending();
 				scrollActivePaneByHalfPage("up");
 				return;
 			}
 
 			if (event.ctrlKey) return;
 
-			if (event.key === leaderEventKey(leaderKey) && !event.shiftKey) {
+			if (event.key === "Escape") {
+				if (transcriptGPending.current || transcriptCountRef.current !== "") {
+					event.preventDefault();
+					clearTranscriptPending();
+				}
+				return;
+			}
+
+			if (event.key === leaderEventKey(leaderKey) && !event.shiftKey && transcriptCountRef.current === "" && !transcriptGPending.current) {
 				event.preventDefault();
 				event.stopPropagation();
-				setLeaderPending(true);
+				if (!event.repeat) {
+					setLeaderPending(true);
+				}
 				return;
 			}
 
@@ -801,8 +1227,97 @@ function VimPageHold() {
 				}
 			}
 
+			// 4b. Sidebar (`[data-coding-sidebar]`) & File Tree (`[data-files-rows]`) keyboard navigation.
+			const inSidebar = active?.closest("[data-coding-sidebar]") != null;
+			const inFileTree = active?.closest("[data-files-rows]") != null;
+
+			if (inSidebar || inFileTree) {
+				if (!transcriptGPending.current) {
+					const nextCount = accumulateCount(transcriptCountRef.current, event.key);
+					if (nextCount !== undefined) {
+						event.preventDefault();
+						transcriptCountRef.current = nextCount;
+						setTranscriptPending(nextCount);
+						return;
+					}
+				}
+				const n = resolveCount(transcriptCountRef.current);
+
+				if (transcriptGPending.current) {
+					clearTranscriptPending();
+					if (event.key === "g") {
+						event.preventDefault();
+						if (inSidebar) stepSidebarRow("first");
+						else dispatchSyntheticArrow("Home");
+						return;
+					}
+				}
+
+				switch (event.key) {
+					case "j":
+						event.preventDefault();
+						clearTranscriptPending();
+						if (inSidebar) stepSidebarRow(n);
+						else for (let i = 0; i < n; i++) dispatchSyntheticArrow("ArrowDown");
+						return;
+					case "k":
+						event.preventDefault();
+						clearTranscriptPending();
+						if (inSidebar) stepSidebarRow(-n);
+						else for (let i = 0; i < n; i++) dispatchSyntheticArrow("ArrowUp");
+						return;
+					case "G":
+						event.preventDefault();
+						clearTranscriptPending();
+						if (inSidebar) stepSidebarRow("last");
+						else dispatchSyntheticArrow("End");
+						return;
+					case "g":
+						event.preventDefault();
+						transcriptGPending.current = true;
+						setTranscriptPending(`${transcriptCountRef.current}g`);
+						return;
+					case "l":
+						event.preventDefault();
+						clearTranscriptPending();
+						if (inFileTree) dispatchSyntheticArrow("ArrowRight");
+						else if (active instanceof HTMLElement) active.click();
+						return;
+					case "h":
+						if (inFileTree) {
+							event.preventDefault();
+							clearTranscriptPending();
+							dispatchSyntheticArrow("ArrowLeft");
+							return;
+						}
+						break;
+					case "o":
+					case "Enter":
+						if (active instanceof HTMLElement) {
+							event.preventDefault();
+							clearTranscriptPending();
+							active.click();
+							return;
+						}
+						break;
+				}
+			}
+
+			// 4c. Count prefixes in transcript/pane Normal mode (e.g. `5j`, `3k`, `2}`).
+			if (!transcriptGPending.current) {
+				const nextCount = accumulateCount(transcriptCountRef.current, event.key);
+				if (nextCount !== undefined) {
+					event.preventDefault();
+					transcriptCountRef.current = nextCount;
+					setTranscriptPending(nextCount);
+					return;
+				}
+			}
+
+			const n = resolveCount(transcriptCountRef.current);
+
 			if (transcriptGPending.current) {
-				transcriptGPending.current = false;
+				clearTranscriptPending();
 				if (event.key === "g") {
 					event.preventDefault();
 					scrollActivePaneToEdge("top");
@@ -818,24 +1333,47 @@ function VimPageHold() {
 					runDispatchedCommand("pi.layout.previous-tab");
 					return;
 				}
+				if (event.key === "r") {
+					event.preventDefault();
+					if (!focusNextAgentRequest(document)) {
+						showToast(t("noOpenRequests"));
+					}
+					return;
+				}
 			}
 
 			if (matchScrollDown(event)) {
 				event.preventDefault();
-				scrollActivePaneLines(1);
+				clearTranscriptPending();
+				scrollActivePaneLines(n);
 				return;
 			}
 			if (matchScrollUp(event)) {
 				event.preventDefault();
-				scrollActivePaneLines(-1);
+				clearTranscriptPending();
+				scrollActivePaneLines(-n);
 				return;
 			}
 			if (matchScrollBottom(event)) {
 				event.preventDefault();
+				clearTranscriptPending();
 				scrollActivePaneToEdge("bottom");
 				return;
 			}
+			if (matchPrevMessage(event)) {
+				event.preventDefault();
+				clearTranscriptPending();
+				stepConversationMessage(-n);
+				return;
+			}
+			if (matchNextMessage(event)) {
+				event.preventDefault();
+				clearTranscriptPending();
+				stepConversationMessage(n);
+				return;
+			}
 			if (matchTogglePinpoint(event)) {
+				clearTranscriptPending();
 				if (toggleAnnotatePinpoint()) {
 					event.preventDefault();
 					event.stopPropagation();
@@ -847,21 +1385,38 @@ function VimPageHold() {
 				case "g":
 					event.preventDefault();
 					transcriptGPending.current = true;
+					setTranscriptPending(`${transcriptCountRef.current}g`);
 					break;
 				case "H":
 					event.preventDefault();
+					clearTranscriptPending();
 					runDispatchedCommand("pi.layout.previous-tab");
 					break;
 				case "L":
 					event.preventDefault();
+					clearTranscriptPending();
 					runDispatchedCommand("pi.layout.next-tab");
 					break;
+				default:
+					if (transcriptCountRef.current !== "") {
+						clearTranscriptPending();
+					}
+					break;
+			}
+		};
+
+		const onKeyUp = (event: KeyboardEvent) => {
+			if (event.key === " " && spacePickedRef.current) {
+				spacePickedRef.current = false;
+				event.preventDefault();
+				event.stopPropagation();
 			}
 		};
 
 		const onFocusIn = (event: FocusEvent) => {
 			const target = event.target;
 			if (!(target instanceof Element)) return;
+			setInTerminal(target.closest("[data-terminal-input]") !== null);
 			if (target.closest("[data-pane-kept]") !== null) return;
 			const paneBody = target.closest<HTMLElement>("[data-pane-body][data-pane]");
 			const domPane = paneBody?.dataset.pane as PaneId | undefined;
@@ -873,29 +1428,30 @@ function VimPageHold() {
 			const prompt = findComposerPrompt();
 			if (prompt !== null && (target === prompt || prompt.contains(target))) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
 				}
 			} else if (prompt !== null && store.vimState.mode !== "normal") {
-				setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+				setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
 			}
 		};
 
 		const onPointerDown = (event: PointerEvent) => {
 			setLeaderPending(false);
+			clearTranscriptPending();
 			const target = event.target;
 			if (!(target instanceof Element)) return;
 			const prompt = findComposerPrompt();
 			if (prompt === null) return;
 			if (target === prompt || prompt.contains(target)) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
 				}
 				return;
 			}
 			const field = target.closest("[data-composer-field]");
-			if (field !== null && field.contains(prompt) && target.closest("button, a, input, [role=\"button\"], [role=\"menuitem\"]") === null) {
+			if (field !== null && field.contains(prompt) && target.closest('button, a, input, [role="button"], [role="menuitem"]') === null) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
 				}
 				if (document.activeElement !== prompt && !prompt.contains(document.activeElement)) {
 					requestAnimationFrame(() => {
@@ -918,18 +1474,21 @@ function VimPageHold() {
 		};
 
 		window.addEventListener("keydown", onKeyDown, true);
+		window.addEventListener("keyup", onKeyUp, true);
 		window.addEventListener("pointerdown", onPointerDown, true);
 		window.addEventListener("focusin", onFocusIn, true);
 		window.addEventListener("click", onTabClick, true);
 		return () => {
 			window.removeEventListener("keydown", onKeyDown, true);
+			window.removeEventListener("keyup", onKeyUp, true);
 			window.removeEventListener("pointerdown", onPointerDown, true);
 			window.removeEventListener("focusin", onFocusIn, true);
 			window.removeEventListener("click", onTabClick, true);
 		};
 	}, [
-		hints,
+		 hints,
 		hintInput,
+		insertEscapeKey,
 		insertLeaderKey,
 		leaderKey,
 		leaderPending,
@@ -938,6 +1497,8 @@ function VimPageHold() {
 		matchAnnotateQuestion,
 		matchAnnotateRemove,
 		matchAnnotateReplace,
+		matchNextMessage,
+		matchPrevMessage,
 		matchScrollBottom,
 		matchScrollDown,
 		matchScrollHalfDown,
@@ -945,10 +1506,12 @@ function VimPageHold() {
 		matchScrollUp,
 		matchTogglePinpoint,
 		runDispatchedCommand,
+		t,
 	]);
 
 	const sections = useMemo(() => groupWhichKeyEntries(liveLeader.visible), [liveLeader.visible]);
 	const showWhichKey = leaderPending || nativePending;
+	const showCornerBadge = composersCount === 0 || inTerminal;
 	const leaderHeaderHint =
 		insertLeaderKey === "none"
 			? leaderDisplayLabel(leaderKey)
@@ -956,6 +1519,14 @@ function VimPageHold() {
 
 	return (
 		<>
+			{showCornerBadge && !showWhichKey
+				? createPortal(
+						<div className="pi-vim-corner" data-vim-corner="">
+							<ModeBadgePill />
+						</div>,
+						document.body,
+					)
+				: null}
 			{showWhichKey
 				? createPortal(
 						<aside aria-label={t("whichKeyTitle")} className="pi-vim-which-key" data-vim-which-key="">
@@ -1015,6 +1586,72 @@ function findComposerPrompt(): HTMLElement | null {
 	return document.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
 }
 
+function dispatchSyntheticArrow(key: "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight" | "Home" | "End"): void {
+	document.activeElement?.dispatchEvent(
+		new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, composed: true }),
+	);
+}
+
+function stepSidebarRow(delta: number | "first" | "last"): boolean {
+	const rows = Array.from(
+		document.querySelectorAll<HTMLElement>("[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])"),
+	).filter((el) => {
+		const rect = el.getBoundingClientRect();
+		return rect.width > 0 && rect.height > 0;
+	});
+	if (rows.length === 0) return false;
+	const active = document.activeElement;
+	const at = rows.findIndex((row) => row.contains(active));
+	const nextIndex =
+		delta === "first"
+			? 0
+			: delta === "last"
+				? rows.length - 1
+				: Math.max(0, Math.min(rows.length - 1, (at === -1 ? 0 : at) + delta));
+	rows[nextIndex]?.focus();
+	return true;
+}
+
+function leaveTerminalToNormal(): void {
+	const active = document.activeElement;
+	const paneBody = active?.closest<HTMLElement>("[data-pane-body]");
+	if (active instanceof HTMLElement) {
+		active.blur();
+	}
+	if (paneBody !== null && paneBody !== undefined) {
+		if (!paneBody.hasAttribute("tabindex")) paneBody.tabIndex = -1;
+		paneBody.focus({ preventScroll: true });
+	}
+	setInTerminal(false);
+	if (store.vimState.mode !== "normal") {
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+	}
+}
+
+function stepConversationMessage(delta: number): void {
+	const container = findActiveScrollContainer();
+	const root = container ?? document;
+	const messagesList = Array.from(root.querySelectorAll<HTMLElement>("[data-row-key]")).filter((el) => {
+		const rect = el.getBoundingClientRect();
+		return rect.width > 0 && rect.height > 0;
+	});
+	if (messagesList.length === 0) return;
+
+	const viewTop = container?.getBoundingClientRect().top ?? 0;
+	const threshold = viewTop + 32;
+	let currentIndex = 0;
+	for (let i = 0; i < messagesList.length; i++) {
+		const rect = messagesList[i]!.getBoundingClientRect();
+		if (rect.top <= threshold) {
+			currentIndex = i;
+		} else {
+			break;
+		}
+	}
+	const targetIndex = Math.max(0, Math.min(messagesList.length - 1, currentIndex + delta));
+	messagesList[targetIndex]?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
 type AnnotateNoteKind = "comment" | "replace" | "remove" | "question";
 const ANNOTATE_NOTE_KINDS: readonly AnnotateNoteKind[] = ["comment", "replace", "remove", "question"];
 
@@ -1051,7 +1688,7 @@ function toggleAnnotatePinpoint(): boolean {
 		prompt.blur();
 	}
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
 	}
 	btn.click();
 	if (!wasActive) {
@@ -1068,7 +1705,7 @@ function openAnnotateReview(): boolean {
 	const btn = document.querySelector<HTMLElement>("[data-annotate-notes]");
 	if (btn === null) return false;
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
 	}
 	btn.click();
 	return true;
@@ -1210,7 +1847,7 @@ function focusSessionPane(tabs: SessionTabs | undefined, targetPane: PaneId): bo
 		}
 	}
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
 	}
 	tabs?.show(targetPane);
 	focusPaneDom(targetPane);
@@ -1270,7 +1907,7 @@ function runToggleSidePart(tabs: SessionTabs, part: string): void {
 	if (outcome === "opened") {
 		const paneId = `side:${part}` as PaneId;
 		if (store.vimState.mode !== "normal") {
-			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
 		}
 		focusPaneDom(paneId);
 	} else {
@@ -1315,6 +1952,11 @@ function findScrollContainerIn(root: HTMLElement): HTMLElement | null {
 }
 
 function findActiveScrollContainer(): HTMLElement | null {
+	const overlay = topmostVisibleOverlay(document);
+	if (overlay !== undefined) {
+		const inOverlay = findScrollContainerIn(overlay);
+		if (inOverlay !== null) return inOverlay;
+	}
 	const currentPane = getEffectiveFocusedPane(store.tabs);
 	if (currentPane !== undefined) {
 		const body = document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(currentPane)}"]`);

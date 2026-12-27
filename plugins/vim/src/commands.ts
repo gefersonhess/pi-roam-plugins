@@ -12,6 +12,7 @@ import {
 	EditIcon,
 	FolderIcon,
 	FolderOpenIcon,
+	HowToVoteIcon,
 	InfoIcon,
 	KeyboardIcon,
 	TerminalIcon,
@@ -102,6 +103,14 @@ export const FocusComposer: Command = {
 	title: messages.message("focusComposer"),
 	icon: EditIcon,
 	keys: ["i", "ctrl+space i", "space i"],
+};
+
+/** Focus the newest unanswered agent request or approval in the conversation. */
+export const FocusRequest: Command = {
+	id: vimPlugin.id("focus-request"),
+	title: messages.message("focusRequest"),
+	icon: HowToVoteIcon,
+	keys: ["g r", "ctrl+space q", "space q"],
 };
 
 /** Show home-row jump hints on visible interactive elements. */
@@ -212,6 +221,32 @@ export const ScrollBottom: Command = {
 	keys: ["shift+g"],
 };
 
+/** Jump to the previous message in the conversation. */
+export const PrevMessage: Command = {
+	id: vimPlugin.id("prev-message"),
+	title: messages.message("prevMessage"),
+	icon: ArrowUpwardIcon,
+	keys: ["shift+["],
+	repeats: true,
+};
+
+/** Jump to the next message in the conversation. */
+export const NextMessage: Command = {
+	id: vimPlugin.id("next-message"),
+	title: messages.message("nextMessage"),
+	icon: ArrowDownwardIcon,
+	keys: ["shift+]"],
+	repeats: true,
+};
+
+/** Leave the terminal and return to Normal mode on the pane (`Ctrl+\ Ctrl+n`). */
+export const LeaveTerminal: Command = {
+	id: vimPlugin.id("leave-terminal"),
+	title: messages.message("leaveTerminal"),
+	icon: TerminalIcon,
+	keys: ["ctrl+\\ ctrl+n"],
+};
+
 /** Copy the focused or latest code block in the transcript to the clipboard. */
 export const YankCode: Command = {
 	id: vimPlugin.id("yank-code"),
@@ -245,6 +280,7 @@ export const VIM_COMMANDS: readonly Command[] = [
 	ToggleTrail,
 	ToggleInfo,
 	FocusComposer,
+	FocusRequest,
 	JumpHints,
 	TogglePinpoint,
 	ReviewNotes,
@@ -258,6 +294,9 @@ export const VIM_COMMANDS: readonly Command[] = [
 	ScrollHalfUp,
 	ScrollTop,
 	ScrollBottom,
+	PrevMessage,
+	NextMessage,
+	LeaveTerminal,
 	YankCode,
 	YankAnswer,
 	EditVimKeybindings,

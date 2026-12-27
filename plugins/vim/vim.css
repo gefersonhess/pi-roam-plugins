@@ -1,4 +1,4 @@
-/* Mode indicator pill inside the composer footer */
+/* Mode indicator pill inside the composer footer or corner fallback */
 .pi-vim-badge {
 	display: inline-flex;
 	align-items: center;
@@ -32,6 +32,20 @@
 	border-color: rgba(235, 160, 60, 0.65);
 }
 
+.pi-vim-badge[data-mode="terminal"] {
+	background: rgba(142, 192, 124, 0.16);
+	color: var(--semantic-color-text-message-sender-2, var(--semantic-color-text-primary));
+	border-color: rgba(142, 192, 124, 0.55);
+}
+
+.pi-vim-corner {
+	position: fixed;
+	right: 1rem;
+	bottom: 0.75rem;
+	z-index: 9997;
+	pointer-events: none;
+}
+
 .pi-vim-op {
 	opacity: 0.85;
 	font-weight: 600;
@@ -47,6 +61,26 @@
 /* Normal mode composer caret styling */
 [role="textbox"][data-vim-mode="normal"] {
 	caret-color: var(--semantic-color-text-link, currentColor);
+}
+
+/* Framed field in a request or dialog (focused without typing yet: press i or Enter to write) */
+[data-vim-framed-field]:focus {
+	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline-offset: 2px;
+	border-radius: 0.25rem;
+}
+
+/* Active choice or button in an agent request or dialog */
+:is([data-transcript-entry="pi.things.request"], [data-command-scope="overlay"], [data-request-pane])
+	:is(button, a, [role="radio"], [role="checkbox"], [role="switch"], [role="tab"]):focus {
+	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline-offset: 2px;
+}
+
+[data-transcript-entry="pi.things.request"]:focus {
+	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline-offset: 2px;
+	border-radius: 0.5rem;
 }
 
 /* Which-Key bottom-right popup */

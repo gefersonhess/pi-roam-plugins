@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "gefersonhess.vim",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"title": "Vim",
 	"description": "Modal Vim editing in the composer, transcript navigation, jump hints, Which-Key leader popup and side-pane toggles.",
 	"requires": [

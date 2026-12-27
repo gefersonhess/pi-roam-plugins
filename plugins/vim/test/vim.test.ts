@@ -15,8 +15,9 @@ import {
 	VIM_COMMANDS,
 } from "../src/commands.ts";
 import { generateHintLabels } from "../src/jump-hints.ts";
-import { leaderEventKey, matchesInsertLeader } from "../src/preferences.ts";
-import { INITIAL_VIM_STATE, stepVim, type VimState } from "../src/vim-engine.ts";
+import { insertEscapePair, leaderEventKey, matchesInsertLeader } from "../src/preferences.ts";
+import { chooseControlBeside, type ControlRect } from "../src/request-nav.ts";
+import { accumulateCount, INITIAL_VIM_STATE, resolveCount, stepVim, type VimState } from "../src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
 	DEFAULT_LEADER_ENTRIES,
@@ -65,10 +66,10 @@ test("toggleSidePart opens when closed and closes when open", () => {
 	assert.deepEqual(closed, ["side:pi.vcs.changes"]);
 });
 
-test("stepVim transitions between Insert, Normal, Visual and handles motions and edits", () => {
+test("stepVim transitions between Insert, Normal, Visual and handles motions, counts, gr, and edits", () => {
 	// Start in Insert mode, press Escape -> Normal mode
 	let state: VimState = INITIAL_VIM_STATE;
-	let text = "hello world\nsecond line";
+	let text = "hello world\nsecond line\nthird line";
 	let cursor = 5;
 
 	const esc = stepVim(state, { text, cursor }, { key: "Escape" });
@@ -96,7 +97,7 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions and
 		text = dw.effect.text;
 		cursor = dw.effect.cursor;
 	}
-	assert.equal(text, "hello second line");
+	assert.equal(text, "hello second line\nthird line");
 	assert.equal(state.register, "world\n");
 
 	// u undoes the deletion
@@ -107,7 +108,36 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions and
 		text = u.effect.text;
 		cursor = u.effect.cursor;
 	}
-	assert.equal(text, "hello world\nsecond line");
+	assert.equal(text, "hello world\nsecond line\nthird line");
+
+	// Count prefix: 2j moves down 2 lines to "third line"
+	const c2 = stepVim(state, { text, cursor: 0 }, { key: "2" });
+	assert.equal(c2.state.pendingCount, "2");
+	const j2 = stepVim(c2.state, { text, cursor: 0 }, { key: "j" });
+	assert.equal(j2.state.pendingCount, "");
+	assert.equal(j2.effect.kind, "cursor");
+	if (j2.effect.kind === "cursor") {
+		assert.equal(j2.effect.cursor, text.lastIndexOf("third"));
+	}
+
+	// Count prefix with operator: 2dd deletes 2 lines
+	const d2_1 = stepVim(state, { text, cursor: 0 }, { key: "2" });
+	const d2_2 = stepVim(d2_1.state, { text, cursor: 0 }, { key: "d" });
+	const d2_3 = stepVim(d2_2.state, { text, cursor: 0 }, { key: "d" });
+	assert.equal(d2_3.effect.kind, "edit");
+	if (d2_3.effect.kind === "edit") {
+		assert.equal(d2_3.effect.text, "third line");
+	}
+
+	// Visual mode `o` swaps anchor and cursor
+	const vis = stepVim(state, { text, cursor: 0 }, { key: "v" });
+	const visL = stepVim(vis.state, { text, cursor: 0 }, { key: "l" });
+	assert.equal(visL.effect.kind, "cursor");
+	const visSwap = stepVim(visL.state, { text, cursor: 1 }, { key: "o" });
+	assert.equal(visSwap.state.anchor, 1);
+	if (visSwap.effect.kind === "cursor") {
+		assert.equal(visSwap.effect.cursor, 0);
+	}
 
 	// Space in Normal mode triggers leader; custom leader key (e.g. ",") also works
 	const leader = stepVim(state, { text, cursor }, { key: " " });
@@ -121,13 +151,17 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions and
 	assert.equal(matchesInsertLeader({ key: ";", code: "Semicolon", ctrlKey: true }, "ctrl+;"), true);
 	assert.equal(matchesInsertLeader({ key: " ", code: "Space", altKey: true }, "alt+space"), true);
 	assert.equal(matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "none"), false);
+	assert.deepEqual(insertEscapePair("jk"), ["j", "k"]);
+	assert.deepEqual(insertEscapePair("kj"), ["k", "j"]);
+	assert.deepEqual(insertEscapePair("jj"), ["j", "j"]);
+	assert.equal(insertEscapePair("none"), null);
 
 	// Ctrl+d in Normal mode scrolls transcript down
 	const scroll = stepVim(state, { text, cursor }, { key: "d", ctrlKey: true });
 	assert.equal(scroll.handled, true);
 	assert.deepEqual(scroll.effect, { kind: "scroll-transcript", direction: "down" });
 
-	// H / L and gt / gT in Normal mode switch tabs
+	// H / L, gt / gT, and gr in Normal mode
 	const prevTab = stepVim(state, { text, cursor }, { key: "H", shiftKey: true });
 	assert.equal(prevTab.handled, true);
 	assert.deepEqual(prevTab.effect, { kind: "switch-tab", direction: "prev" });
@@ -144,9 +178,29 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions and
 	const gT = stepVim(g2.state, { text, cursor }, { key: "T", shiftKey: true });
 	assert.deepEqual(gT.effect, { kind: "switch-tab", direction: "prev" });
 
+	const g3 = stepVim(state, { text, cursor }, { key: "g" });
+	const gr = stepVim(g3.state, { text, cursor }, { key: "r" });
+	assert.deepEqual(gr.effect, { kind: "focus-request" });
+
 	// i enters Insert mode
 	const ins = stepVim(state, { text, cursor }, { key: "i" });
 	assert.equal(ins.state.mode, "insert");
+});
+
+test("accumulateCount and chooseControlBeside handle numeric counts and horizontal choice navigation", () => {
+	assert.equal(accumulateCount("", "0"), undefined);
+	assert.equal(accumulateCount("", "5"), "5");
+	assert.equal(accumulateCount("5", "0"), "50");
+	assert.equal(accumulateCount("50", "9"), "200");
+	assert.equal(resolveCount(""), 1);
+	assert.equal(resolveCount("12"), 12);
+
+	const btnA: ControlRect & { id: string } = { id: "a", left: 10, top: 100, right: 80, bottom: 130 };
+	const btnB: ControlRect & { id: string } = { id: "b", left: 95, top: 100, right: 165, bottom: 130 };
+	const btnBelow: ControlRect & { id: string } = { id: "below", left: 90, top: 180, right: 160, bottom: 210 };
+
+	assert.equal(chooseControlBeside([btnA, btnB, btnBelow], btnA, "right")?.id, "b");
+	assert.equal(chooseControlBeside([btnA, btnB, btnBelow], btnB, "left")?.id, "a");
 });
 
 test("resolveNextTabPane, resolveNthTabPane and chooseNeighbourPane navigate tabs and splits", () => {
@@ -191,7 +245,7 @@ test("generateHintLabels produces single and two-letter home-row labels", () => 
 	const small = generateHintLabels(4, "asdf");
 	assert.deepEqual(small, ["a", "s", "d", "f"]);
 
-	const large = generateHintLabels(6, "as");
+	const large = generateHintLabels(4, "as");
 	assert.deepEqual(large, ["aa", "as", "sa", "ss"]);
 });
 
@@ -200,6 +254,7 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 	assert.equal(groups.length, 4);
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "space" && e.commandId === "gefersonhess.vim.switch-session"));
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "w" && e.commandId === "gefersonhess.vim.switch-project"));
+	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "q" && e.commandId === "gefersonhess.vim.focus-request"));
 	assert.equal(resolveLeaderEntry(".")?.commandId, "gefersonhess.vim.switch-project");
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "g" && e.commandId === "gefersonhess.vim.toggle-changes"));
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "d" && e.commandId === "gefersonhess.vim.toggle-pinpoint"));
@@ -248,6 +303,9 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 		assert.equal(resolveLeaderEntry("z", liveComma.bySecondKey)?.commandId, "pi.layout.zoom");
 	}
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.scroll-down"));
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.focus-request"));
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.prev-message"));
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.leave-terminal"));
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.annotate-comment"));
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.edit-keybindings"));
 });

@@ -7,6 +7,9 @@ export type LeaderKeyValue = (typeof LEADER_KEYS)[number];
 export const INSERT_LEADER_KEYS = ["ctrl+space", "ctrl+;", "alt+space", "none"] as const;
 export type InsertLeaderKeyValue = (typeof INSERT_LEADER_KEYS)[number];
 
+export const INSERT_ESCAPE_KEYS = ["none", "jk", "kj", "jj"] as const;
+export type InsertEscapeKeyValue = (typeof INSERT_ESCAPE_KEYS)[number];
+
 /** Normal-mode Leader key (used outside text fields and in Composer Normal mode). */
 export const LeaderKey = vimPlugin.preference<LeaderKeyValue>("leader-key", {
 	version: 1,
@@ -19,6 +22,13 @@ export const InsertLeaderKey = vimPlugin.preference<InsertLeaderKeyValue>("inser
 	version: 1,
 	schema: oneOf("ctrl+space", "ctrl+;", "alt+space", "none"),
 	default: "ctrl+space",
+});
+
+/** Optional two-key chord that leaves Insert mode when typed quickly (within 200ms). */
+export const InsertEscapeKey = vimPlugin.preference<InsertEscapeKeyValue>("insert-escape-key", {
+	version: 1,
+	schema: oneOf("none", "jk", "kj", "jj"),
+	default: "none",
 });
 
 /** Returns the `KeyboardEvent.key` string corresponding to a `LeaderKeyValue`. */
@@ -42,6 +52,20 @@ export function insertLeaderDisplayLabel(leader: InsertLeaderKeyValue): string {
 			return "Alt+Space";
 		case "none":
 			return "Disabled";
+	}
+}
+
+/** Returns the two characters of an `InsertEscapeKeyValue`, or `null` when disabled. */
+export function insertEscapePair(escapeKey: InsertEscapeKeyValue): readonly [string, string] | null {
+	switch (escapeKey) {
+		case "jk":
+			return ["j", "k"];
+		case "kj":
+			return ["k", "j"];
+		case "jj":
+			return ["j", "j"];
+		case "none":
+			return null;
 	}
 }
 

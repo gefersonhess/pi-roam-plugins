@@ -1,41 +1,50 @@
-# Vim (`gefersonhess.vim`)
+# Vim
 
-Modal Vim editing in the composer, transcript keyboard navigation, home-row jump hints, a live Which-Key leader popup (`<Space>` / `Ctrl+Space`), global session & project switchers, side-pane toggles, and `pedroklein.annotate` integration for Pi Roam.
+Modal Vim editing in the composer, transcript keyboard navigation, agent request & dialog navigation, home-row jump hints, a live Which-Key leader popup (`<Space>` / `Ctrl+Space`), global session & project switchers, side-pane toggles, and `pedroklein.annotate` integration for Pi Roam.
 
 ## Features
 
 ### 1. Composer Modal Editing (`INSERT`, `NORMAL`, `VISUAL`, `V-LINE`)
 - **Auto-Insert on click/focus**: clicking anywhere inside the composer box or focusing it from outside automatically enters `INSERT` mode.
-- **Normal mode (`Escape` or `Ctrl+[`)**:
-  - **Motions**: `h`, `j`, `k`, `l`, `w`, `b`, `e`, `0`, `^`, `$`, `gg`, `G`
+- **Normal mode (`Escape`, `Ctrl+[`, or optional quick `jk` / `kj` / `jj`)**:
+  - **Motions & Counts**: `h`, `j`, `k`, `l`, `w`, `b`, `e`, `0`, `^`, `$`, `gg`, `G`, plus numeric counts such as `5j`, `3w`, `2dd`, `d2w`.
   - **Insert entry**: `i`, `a`, `I`, `A`, `o`, `O`
-  - **Visual selection**: `v` (characterwise), `V` (linewise)
+  - **Visual selection**: `v` (characterwise), `V` (linewise), `o` (swap selection ends)
   - **Operators & edits**: `x`, `s`, `S`, `D`, `C`, `dd`, `dw`, `de`, `db`, `d$`, `d0`, `cc`, `cw`, `ce`, `cb`, `c$`, `c0`, `yy`, `yw`, `Y`, `p`, `P`, `u` (undo)
-  - **Transcript & tab control from Composer Normal mode**: `Ctrl+d` / `Ctrl+u` scrolls the active pane half a page; `H` / `L` and `gt` / `gT` switch session tabs; pressing `Escape` a second time in Normal mode blurs the composer so you can navigate the transcript directly.
+  - **Transcript, tab & request control from Composer Normal mode**: `Ctrl+d` / `Ctrl+u` scrolls the active pane half a page; `H` / `L` and `gt` / `gT` switch session tabs; `g r` jumps to the active agent request/approval; pressing `Escape` a second time in Normal mode blurs the composer so you can navigate the transcript directly.
 
 ### 2. Unified Leader & Live Which-Key Popup (`<Space>` & `Ctrl+Space`)
 - Press **`<Space>`** (configurable to `,`, `\`, or `;`) in Normal mode or outside any text field, or **`Ctrl+Space`** (configurable to `Ctrl+;`, `Alt+Space`, or disabled) from anywhere (including Composer `INSERT` mode and the Terminal) to open the **Which-Key** popup.
 - **Live registry sync**: Which-Key reads Pi Roam's effective keybindings (`Commands` + `KeyRules`) in real time. Any `<Leader> <key>` or `<InsertLeader> <key>` chord you add, change, or remove in **Your preferences → Keyboard shortcuts** or `keybindings.json` updates the Which-Key popup and dispatcher immediately.
 
-### 3. Global Session & Project Switchers
+### 3. Answer Agent Requests (`ask` / Approvals), Dialogs & Menus by Keyboard
+- **Jump to active agent request (`g r` or `<Leader> q`)**: focuses the newest unanswered agent question or approval (`[data-transcript-entry="pi.things.request"]` or `[data-request-pane]`), and cycles through open requests if pressed again.
+- **Navigate choices (`j` / `k` / `h` / `l` / `gg` / `G`)**: moves between radio options, checkboxes, switches, fields, and buttons inside an agent request or modal dialog (`[data-command-scope="overlay"]`).
+- **Safe pick & submit (`Space` & `Enter`)**:
+  - Landing on a request focuses its first choice or field—never a submit/approve button—so an extra `Enter` cannot accidentally approve or decline.
+  - **`Space`** picks/toggles the focused option.
+  - **`Enter`** on an unpicked radio choice picks it first, and submits on the next `Enter`.
+- **Framed fields (`i` / `a` & `Esc`)**: stepping onto a text input frames it without trapping your `j`/`k` keys; press `i` or `a` to type inside it, and `Esc` (or `Ctrl+[` / quick `jk`) to step back out to the request/dialog.
+- **Menus & Comboboxes**: `Ctrl+j` / `Ctrl+k` and `Ctrl+n` / `Ctrl+p` move down/up in command menus, comboboxes, and dialogs; plain `j`/`k`, `h`/`l`, `gg`/`G` navigate open menus.
+
+### 4. Global Session & Project Switchers
 - **Switch session (`<Leader> <Space>`)**: searches across all sessions in the Pi, ranked with **Waiting for you** (blocked on `ask` / `needs-you`) first, **Working** second, and **Recent sessions** third.
 - **Switch project, workstream or repo (`<Leader> w` or `<Leader> .`)**: fuzzy-searches all projects, workstreams, and tracked GitHub repositories across your Pi, sorted with active/waiting workstreams at the top.
 
-### 4. Transcript & Side-Pane Navigation
-- **Scrolling (`j` / `k`, `Ctrl+d` / `Ctrl+u`, `gg` / `G`)**: scrolls whichever pane is currently focused (Chat transcript, Changes diff, Files viewer, Trail review).
-- **Panes & Tabs**:
-  - `Ctrl+h` / `Ctrl+j` / `Ctrl+k` / `Ctrl+l` (or `<Leader> h/j/k/l`): move focus between split panes.
-  - `Shift+Left` / `Shift+Right`, `H` / `L`, `gt` / `gT`, `<Leader> p` / `<Leader> n`, `<Leader> 1..9`: switch tabs in the active pane and automatically focus the target pane (including focusing the terminal input when switching to a Terminal tab).
-- **Home-row Jump Hints (`f` or `<Leader> o`)**: overlays single/two-letter home-row badges on visible links, file chips, buttons, and tabs so you can jump to or click any element without touching the mouse.
+### 5. Transcript, Sidebar, File Tree & Terminal Navigation
+- **Scrolling & Message Jumping (`j` / `k`, `5j`, `Ctrl+d` / `Ctrl+u`, `gg` / `G`, `{` / `}`)**: scrolls whichever pane is currently focused (Chat transcript, Changes diff, Files viewer, Trail review); `{` and `}` jump to the previous/next message.
+- **Sidebar (`[data-coding-sidebar]`) & File Tree (`[data-files-rows]`)**: `j` / `k` / `gg` / `G` move between rows, `h` / `l` collapse/expand folders in the file tree, and `Enter` / `o` opens the focused item.
+- **Terminal (`TERMINAL` mode)**: every key goes to the shell except your Insert-mode leader (`Ctrl+Space`), `Ctrl+h/j/k/l` pane focus, and **`Ctrl+\ Ctrl+n`** (`gefersonhess.vim.leave-terminal`) which leaves the terminal back to Normal mode. A floating corner badge displays the current mode whenever no composer is visible or while inside the terminal.
+- **Home-row Jump Hints (`f` or `<Leader> o`)**: overlays prefix-free home-row badges on visible, unobstructed links, file chips, buttons, tabs, and menu items (automatically scoped to the active modal overlay when one is open).
 
-### 5. Side-Pane Toggles
+### 6. Side-Pane Toggles
 - `<Leader> g` — Toggle **Changes (Git)** side pane (`pi.vcs.changes`)
 - `<Leader> t` — Toggle **Terminal** side pane (`pi.terminals.pane`)
 - `<Leader> f` — Toggle **Files** side pane (`pi.files.pane`)
 - `<Leader> v` — Toggle **Trail** code review side pane (`gefersonhess.trail.pane`)
 - `<Leader> m` — Toggle **Session Info** side pane (`pi.debug.session-info`)
 
-### 6. `pedroklein.annotate` Integration
+### 7. `pedroklein.annotate` Integration
 Works seamlessly with Pedro Klein's **Annotate** (`pedroklein.annotate`) plugin:
 - **Toggle Pinpoint block mode (`m` or `<Leader> d`)**: blurs the composer, turns on Pinpoint mode (`[data-annotate-pinpoint]`), and frames the latest block so you can step through paragraphs, list items, and code blocks with **`j`** / **`k`**.
 - **Direct note kind shortcuts (`c`, `r`, `d` / `x`, `q` / `?`)**:
@@ -49,16 +58,16 @@ Works seamlessly with Pedro Klein's **Annotate** (`pedroklein.annotate`) plugin:
 
 ---
 
-## Configuring Keybindings & Leader Key
+## Configuring Keybindings & Preferences
 
-All 24 Vim actions are registered as native Pi Roam `Command`s, and the Leader keys are personal Pi Roam preferences, so you can customize everything visually in the UI or declaratively in `keybindings.json`.
+All 28 Vim actions are registered as native Pi Roam `Command`s, and the Leader and Insert-escape keys are personal Pi Roam preferences, so you can customize everything visually in the UI or declaratively in `keybindings.json`.
 
-### Change the Leader Key
+### Change Leader & Quick-Escape Keys
 1. Click your profile avatar in the bottom-left corner → **Your preferences → Preferences** (`?modal=pi.chrome.me/preferences`).
 2. Under the **Vim** section:
    - **Leader key**: choose between **`Space (SPC)`** (default), **`Comma (,)`**, **`Backslash (\)`**, or **`Semicolon (;)`**.
    - **Insert-mode leader chord**: choose between **`Ctrl+Space`** (default), **`Ctrl+;`**, **`Alt+Space`**, or **`Disabled`**.
-3. The Which-Key popup, Composer Normal mode, and double-tap session switcher (`<Leader> <Leader>`) update immediately.
+   - **Insert-mode quick escape**: choose between **`Disabled (Esc / Ctrl+[ only)`** (default), **`jk`**, **`kj`**, or **`jj`**.
 
 ### Method 1: Edit in Pi Roam's Keyboard Shortcuts UI (Recommended)
 1. Press **`<Space> ?`** (or **`Ctrl+Space ?`**), or click your profile avatar in the bottom-left corner → **Your preferences → Keyboard shortcuts** (`?modal=pi.chrome.me/keys`).
@@ -113,6 +122,7 @@ To share your bindings across devices or dotfiles, place this in `~/.config/pi/s
 	"pi.transcript.compact": { "add": ["ctrl+space u", "space u"] },
 	"pi.transcript.stop-run": { "add": ["ctrl+space s", "space s"] },
 	"gefersonhess.vim.focus-composer": { "add": ["i", "ctrl+space i", "space i"] },
+	"gefersonhess.vim.focus-request": { "add": ["g r", "ctrl+space q", "space q"] },
 	"gefersonhess.vim.jump-hints": { "add": ["f", "ctrl+space o", "space o"] },
 	"gefersonhess.vim.toggle-pinpoint": { "add": ["m", "ctrl+space d", "space d"] },
 	"gefersonhess.vim.review-notes": { "add": ["ctrl+space shift+d", "space shift+d"] },
@@ -131,6 +141,7 @@ To share your bindings across devices or dotfiles, place this in `~/.config/pi/s
 | `gefersonhess.vim.switch-session` | `space space`, `ctrl+space space` | Switch session across all projects (Waiting → Working → Idle) |
 | `gefersonhess.vim.switch-project` | `space w`, `space .`, `ctrl+space w` | Switch project, workstream, or repo across the Pi |
 | `gefersonhess.vim.focus-composer` | `i`, `space i`, `ctrl+space i` | Focus the session composer in `INSERT` mode |
+| `gefersonhess.vim.focus-request` | `g r`, `space q`, `ctrl+space q` | Focus the newest unanswered agent request or approval |
 | `gefersonhess.vim.jump-hints` | `f`, `space o`, `ctrl+space o` | Show home-row jump hints on visible elements |
 | `gefersonhess.vim.toggle-changes` | `space g`, `ctrl+space g` | Toggle the Git Changes side pane |
 | `gefersonhess.vim.toggle-terminal` | `space t`, `ctrl+space t` | Toggle the Terminal side pane |
@@ -149,6 +160,9 @@ To share your bindings across devices or dotfiles, place this in `~/.config/pi/s
 | `gefersonhess.vim.scroll-half-up` | `ctrl+u` | Scroll active pane half-page up |
 | `gefersonhess.vim.scroll-top` | `g g` | Scroll active pane to top |
 | `gefersonhess.vim.scroll-bottom` | `shift+g` (`G`) | Scroll active pane to bottom |
+| `gefersonhess.vim.prev-message` | `shift+[` (`{`) | Jump to previous message in conversation |
+| `gefersonhess.vim.next-message` | `shift+]` (`}`) | Jump to next message in conversation |
+| `gefersonhess.vim.leave-terminal` | `ctrl+\ ctrl+n` | Leave terminal to Normal mode on the pane |
 | `gefersonhess.vim.yank-code` | `space y`, `ctrl+space y` | Copy the latest code block to the clipboard |
 | `gefersonhess.vim.yank-answer` | `space shift+y`, `ctrl+space shift+y` | Copy the latest assistant answer to the clipboard |
 | `gefersonhess.vim.edit-keybindings` | `space shift+/` (`?`), `ctrl+space shift+/` | Open Pi Roam's Keyboard Shortcuts UI filtered to `Vim` |
