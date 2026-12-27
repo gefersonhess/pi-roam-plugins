@@ -425,8 +425,7 @@ function VimPageHold() {
 			const inOverlay = isInsideOverlay(active);
 
 			// 2a. Annotate Note Editor (`[data-annotate-editor]`): Tab / Shift+Tab cycles note kinds (Comment, Replace, Remove, Question).
-			const annotateEditor =
-				active instanceof Element ? active.closest<HTMLElement>("[data-annotate-editor]") : null;
+			const annotateEditor = document.querySelector<HTMLElement>("[data-annotate-editor]");
 			if (
 				annotateEditor !== null &&
 				event.key === "Tab" &&
@@ -871,20 +870,28 @@ function triggerPinpointWithKind(kind: AnnotateNoteKind): boolean {
 	return true;
 }
 
+export function isAnnotateItemActive(el: {
+	getAttribute(name: string): string | null;
+	hasAttribute(name: string): boolean;
+}): boolean {
+	return (
+		el.getAttribute("aria-pressed") === "true" ||
+		el.getAttribute("aria-checked") === "true" ||
+		el.getAttribute("aria-selected") === "true" ||
+		el.hasAttribute("data-pressed") ||
+		el.hasAttribute("data-checked") ||
+		el.hasAttribute("data-active") ||
+		el.getAttribute("data-state") === "checked" ||
+		el.getAttribute("data-state") === "on"
+	);
+}
+
 function cycleAnnotateEditorKind(editor: HTMLElement, delta: -1 | 1): boolean {
 	const items = ANNOTATE_NOTE_KINDS.map((kind) =>
 		editor.querySelector<HTMLElement>(`[data-annotate-kind="${kind}"]`),
 	).filter((el): el is HTMLElement => el !== null);
 	if (items.length === 0) return false;
-	const activeIdx = items.findIndex(
-		(el) =>
-			el.getAttribute("aria-checked") === "true" ||
-			el.getAttribute("aria-selected") === "true" ||
-			el.hasAttribute("data-checked") ||
-			el.hasAttribute("data-active") ||
-			el.getAttribute("data-state") === "checked" ||
-			el.getAttribute("data-state") === "on",
-	);
+	const activeIdx = items.findIndex((el) => isAnnotateItemActive(el));
 	const current = activeIdx === -1 ? 0 : activeIdx;
 	const next = (current + delta + items.length) % items.length;
 	const target = items[next];
