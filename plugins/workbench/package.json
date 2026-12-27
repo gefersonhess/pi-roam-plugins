@@ -2,7 +2,7 @@
 	"name": "@gefersonhess/pi-roam-workbench",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Wide conversation column, full-width accented user prompts, quiet code fences and compact inline file links.",
+	"description": "Wide conversation column, full-width accented user prompts, quiet code fences, compact inline file links and smart sidebar filtering.",
 	"license": "MIT",
 	"keywords": [
 		"pi-roam-plugin"
