@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseKey } from "@earendil-works/pi-roam/v1";
 import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
 import {
 	chooseNeighbourPane,
@@ -11,10 +12,12 @@ import {
 	sessionStatusBadge,
 	sessionStatusPriority,
 	toggleSidePart,
+	VIM_COMMANDS,
 } from "../src/commands.ts";
 import { generateHintLabels } from "../src/jump-hints.ts";
 import { INITIAL_VIM_STATE, stepVim, type VimState } from "../src/vim-engine.ts";
 import {
+	buildLiveLeaderEntries,
 	DEFAULT_LEADER_ENTRIES,
 	groupWhichKeyEntries,
 	normalizeLeaderSecondKey,
@@ -196,9 +199,30 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 	assert.equal(normalizeLeaderSecondKey({ key: "g" }), "g");
 	assert.equal(normalizeLeaderSecondKey({ key: "Y", shiftKey: true }), "shift+y");
 	assert.equal(normalizeLeaderSecondKey({ key: ":" }), ";");
+	assert.equal(normalizeLeaderSecondKey({ key: "?" }), "?");
 	assert.deepEqual(resolveLeaderEntry("2")?.args, 2);
 	assert.equal(resolveLeaderEntry("2")?.commandId, "pi.layout.tab");
 	assert.equal(resolveLeaderEntry("shift+h")?.commandId, "pi.layout.move-left");
+
+	// Custom user binding in Pi Roam's Keyboard Shortcuts UI / keybindings.json overrides & extends Which-Key dynamically
+	const customStep = parseKey("space b");
+	assert.equal(customStep.kind, "key");
+	if (customStep.kind === "key") {
+		const live = buildLiveLeaderEntries(
+			new Map([
+				[
+					"pi.files.open",
+					[{ command: "pi.files.open", text: customStep.text, steps: customStep.steps, args: undefined }],
+				],
+			]),
+			(id) => (id === "pi.files.open" ? "Open file…" : undefined),
+		);
+		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.commandId, "pi.files.open");
+		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.label, "Open file…");
+	}
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.scroll-down"));
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.annotate-comment"));
+	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.edit-keybindings"));
 });
 
 test("resolveSessionStatus and sessionStatusPriority rank waiting > failed > working > idle", () => {

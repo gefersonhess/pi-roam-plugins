@@ -28,25 +28,43 @@ import {
 	useCommand,
 	useErrorText,
 	useHeld,
+	useKeyMatch,
 	useKindIcon,
 	useLinks,
 	useMessages,
+	useMessageText,
 	useNames,
 	useRegistry,
 	useRolePlaces,
 	useThing,
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
+import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
 import { type SessionTabs, useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import { CommandGroup, CommandItem, useCommandMenuQuery } from "@earendil-works/pi-roam/v1/web/commands";
-import { CommandMenu, commandsAt, isTextField, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
+import {
+	appleDevice,
+	bindingsOf,
+	CommandMenu,
+	Commands,
+	commandsAt,
+	isTextField,
+	KeyRules,
+	openModalRoute,
+	runCommand,
+} from "@earendil-works/pi-roam/v1/web/kit";
 import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
 import { vimPlugin } from "./plugin.ts";
 import {
+	AnnotateComment,
+	AnnotateQuestion,
+	AnnotateRemove,
+	AnnotateReplace,
 	chooseNeighbourPane,
+	EditVimKeybindings,
 	FocusComposer,
 	JumpHints,
 	PART_CHANGES,
@@ -56,12 +74,18 @@ import {
 	PART_TRAIL,
 	type PaneBox,
 	type PaneDirection,
+	ReviewNotes,
 	registerVimCommands,
 	resolveNextTabPane,
 	resolveNthTabPane,
 	resolveSessionStatus,
+	ScrollBottom,
+	ScrollDown,
+	ScrollHalfDown,
+	ScrollHalfUp,
+	ScrollTop,
+	ScrollUp,
 	type SessionStatusKind,
-	ReviewNotes,
 	sessionStatusBadge,
 	sessionStatusPriority,
 	SwitchAllSessions,
@@ -79,7 +103,7 @@ import {
 import { collectHintTargets, type HintTarget } from "./src/jump-hints.ts";
 import { INITIAL_VIM_STATE, stepVim, type VimMode, type VimState } from "./src/vim-engine.ts";
 import {
-	DEFAULT_LEADER_ENTRIES,
+	buildLiveLeaderEntries,
 	groupWhichKeyEntries,
 	normalizeLeaderSecondKey,
 	resolveLeaderEntry,
@@ -182,13 +206,36 @@ function ComposerVimFooter() {
 
 function VimPageHold() {
 	const { t } = useMessages(messages);
+	const messageText = useMessageText();
 	const menu = useRegistry(CommandMenu);
+	const declaredCommands = useRegistry(Commands);
+	const keyRules = useRegistry(KeyRules);
 	const tabs = useSyncExternalStore(subscribeStore, () => store.tabs);
 	const [leaderPending, setLeaderPending] = useState(false);
 	const [nativePending, setNativePending] = useState(false);
 	const [hints, setHints] = useState<readonly HintTarget[] | null>(null);
 	const [hintInput, setHintInput] = useState("");
 	const transcriptGPending = useRef(false);
+
+	// Live effective keybindings from Pi Roam's registry (`Commands` + `KeyRules`: defaults + keybindings.json + user UI overrides).
+	const liveLeader = useMemo(() => {
+		const bindings = bindingsOf(declaredCommands, keyRules, appleDevice());
+		return buildLiveLeaderEntries(bindings.byCommand, (commandId) => {
+			const declared = declaredCommands?.get(commandId)?.value;
+			return declared === undefined ? undefined : messageText(declared.title);
+		});
+	}, [declaredCommands, keyRules, messageText]);
+
+	const matchTogglePinpoint = useKeyMatch(TogglePinpoint);
+	const matchAnnotateComment = useKeyMatch(AnnotateComment);
+	const matchAnnotateReplace = useKeyMatch(AnnotateReplace);
+	const matchAnnotateRemove = useKeyMatch(AnnotateRemove);
+	const matchAnnotateQuestion = useKeyMatch(AnnotateQuestion);
+	const matchScrollDown = useKeyMatch(ScrollDown);
+	const matchScrollUp = useKeyMatch(ScrollUp);
+	const matchScrollHalfDown = useKeyMatch(ScrollHalfDown);
+	const matchScrollHalfUp = useKeyMatch(ScrollHalfUp);
+	const matchScrollBottom = useKeyMatch(ScrollBottom);
 
 	// Switch session across all projects and workstreams.
 	useCommand(SwitchAllSessions, () => ({ page: <AllSessionsSwitchPage /> }));
@@ -270,6 +317,42 @@ function VimPageHold() {
 
 	useCommand(ReviewNotes, () => {
 		openAnnotateReview();
+	});
+
+	useCommand(AnnotateComment, () => {
+		triggerAnnotateKindAction("comment");
+	});
+	useCommand(AnnotateReplace, () => {
+		triggerAnnotateKindAction("replace");
+	});
+	useCommand(AnnotateRemove, () => {
+		triggerAnnotateKindAction("remove");
+	});
+	useCommand(AnnotateQuestion, () => {
+		triggerAnnotateKindAction("question");
+	});
+
+	useCommand(ScrollDown, () => {
+		scrollActivePaneLines(1);
+	});
+	useCommand(ScrollUp, () => {
+		scrollActivePaneLines(-1);
+	});
+	useCommand(ScrollHalfDown, () => {
+		scrollActivePaneByHalfPage("down");
+	});
+	useCommand(ScrollHalfUp, () => {
+		scrollActivePaneByHalfPage("up");
+	});
+	useCommand(ScrollTop, () => {
+		scrollActivePaneToEdge("top");
+	});
+	useCommand(ScrollBottom, () => {
+		scrollActivePaneToEdge("bottom");
+	});
+
+	useCommand(EditVimKeybindings, () => {
+		openVimKeybindingsSettings();
 	});
 
 	useCommand(YankCode, () => {
@@ -408,7 +491,7 @@ function VimPageHold() {
 				if (event.key === "Escape") return;
 				const second = normalizeLeaderSecondKey(event);
 				if (second === undefined) return;
-				const entry = resolveLeaderEntry(second);
+				const entry = resolveLeaderEntry(second, liveLeader.bySecondKey);
 				if (entry !== undefined) {
 					runDispatchedCommand(entry.commandId, entry.args);
 				}
@@ -440,7 +523,7 @@ function VimPageHold() {
 				}
 			}
 
-			// 2a-bis. Annotate Selection Bar (`[data-annotate-bar]`): c/r/d/x/q/? picks the note kind on the selected text.
+			// 2a-bis. Annotate Selection Bar (`[data-annotate-bar]`): configurable keys (default c/r/d/x/q/?) pick the note kind on the selected text.
 			const annotateBar = document.querySelector<HTMLElement>("[data-annotate-bar]");
 			if (
 				annotateBar !== null &&
@@ -449,7 +532,15 @@ function VimPageHold() {
 				!event.metaKey &&
 				!event.altKey
 			) {
-				const kind = mapKeyToAnnotateKind(event.key);
+				const kind = matchAnnotateComment(event)
+					? "comment"
+					: matchAnnotateReplace(event)
+						? "replace"
+						: matchAnnotateRemove(event)
+							? "remove"
+							: matchAnnotateQuestion(event)
+								? "question"
+								: mapKeyToAnnotateKind(event.key);
 				if (kind !== undefined) {
 					const askBtn = annotateBar.querySelector<HTMLElement>(`[data-annotate-ask="${kind}"]`);
 					if (askBtn !== null) {
@@ -564,9 +655,14 @@ function VimPageHold() {
 			if (isTextField(active) || inOverlay) return;
 			if (event.metaKey || event.altKey) return;
 
-			if (event.ctrlKey && (event.key === "d" || event.key === "u")) {
+			if (matchScrollHalfDown(event)) {
 				event.preventDefault();
-				scrollActivePaneByHalfPage(event.key === "u" ? "up" : "down");
+				scrollActivePaneByHalfPage("down");
+				return;
+			}
+			if (matchScrollHalfUp(event)) {
+				event.preventDefault();
+				scrollActivePaneByHalfPage("up");
 				return;
 			}
 
@@ -581,16 +677,24 @@ function VimPageHold() {
 
 			// 4a. When Annotate Pinpoint (`[data-annotate-pinpoint="on"]`) is active:
 			// - Yield j, k, ArrowDown, ArrowUp, Enter, Escape to Annotate's document-level Pinpoint listener.
-			// - Support c / r / d / x / q / ? to open the note editor on the framed block with that note kind.
-			// - Support m to toggle Pinpoint off.
+			// - Support configurable Annotate kind keys (default c / r / d / x / q / ?) to open the note editor on the framed block.
+			// - Support TogglePinpoint key (default m) to toggle Pinpoint off.
 			if (isAnnotatePinpointActive()) {
-				if (event.key === "m") {
+				if (matchTogglePinpoint(event)) {
 					event.preventDefault();
 					event.stopPropagation();
 					toggleAnnotatePinpoint();
 					return;
 				}
-				const kind = mapKeyToAnnotateKind(event.key);
+				const kind = matchAnnotateComment(event)
+					? "comment"
+					: matchAnnotateReplace(event)
+						? "replace"
+						: matchAnnotateRemove(event)
+							? "remove"
+							: matchAnnotateQuestion(event)
+								? "question"
+								: mapKeyToAnnotateKind(event.key);
 				if (kind !== undefined) {
 					if (triggerPinpointWithKind(kind)) {
 						event.preventDefault();
@@ -629,19 +733,30 @@ function VimPageHold() {
 				}
 			}
 
+			if (matchScrollDown(event)) {
+				event.preventDefault();
+				scrollActivePaneLines(1);
+				return;
+			}
+			if (matchScrollUp(event)) {
+				event.preventDefault();
+				scrollActivePaneLines(-1);
+				return;
+			}
+			if (matchScrollBottom(event)) {
+				event.preventDefault();
+				scrollActivePaneToEdge("bottom");
+				return;
+			}
+			if (matchTogglePinpoint(event)) {
+				if (toggleAnnotatePinpoint()) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+			}
+
 			switch (event.key) {
-				case "j":
-					event.preventDefault();
-					scrollActivePaneLines(1);
-					break;
-				case "k":
-					event.preventDefault();
-					scrollActivePaneLines(-1);
-					break;
-				case "G":
-					event.preventDefault();
-					scrollActivePaneToEdge("bottom");
-					break;
 				case "g":
 					event.preventDefault();
 					transcriptGPending.current = true;
@@ -653,12 +768,6 @@ function VimPageHold() {
 				case "L":
 					event.preventDefault();
 					runDispatchedCommand("pi.layout.next-tab");
-					break;
-				case "m":
-					if (toggleAnnotatePinpoint()) {
-						event.preventDefault();
-						event.stopPropagation();
-					}
 					break;
 			}
 		};
@@ -731,9 +840,25 @@ function VimPageHold() {
 			window.removeEventListener("focusin", onFocusIn, true);
 			window.removeEventListener("click", onTabClick, true);
 		};
-	}, [hints, hintInput, leaderPending, runDispatchedCommand]);
+	}, [
+		hints,
+		hintInput,
+		leaderPending,
+		liveLeader.bySecondKey,
+		matchAnnotateComment,
+		matchAnnotateQuestion,
+		matchAnnotateRemove,
+		matchAnnotateReplace,
+		matchScrollBottom,
+		matchScrollDown,
+		matchScrollHalfDown,
+		matchScrollHalfUp,
+		matchScrollUp,
+		matchTogglePinpoint,
+		runDispatchedCommand,
+	]);
 
-	const sections = useMemo(() => groupWhichKeyEntries(), []);
+	const sections = useMemo(() => groupWhichKeyEntries(liveLeader.visible), [liveLeader.visible]);
 	const showWhichKey = leaderPending || nativePending;
 
 	return (
@@ -852,6 +977,34 @@ function openAnnotateReview(): boolean {
 	}
 	btn.click();
 	return true;
+}
+
+function triggerAnnotateKindAction(kind: AnnotateNoteKind): boolean {
+	const bar = document.querySelector<HTMLElement>("[data-annotate-bar]");
+	if (bar !== null) {
+		const askBtn = bar.querySelector<HTMLElement>(`[data-annotate-ask="${kind}"]`);
+		if (askBtn !== null) {
+			askBtn.click();
+			return true;
+		}
+	}
+	if (isAnnotatePinpointActive()) {
+		return triggerPinpointWithKind(kind);
+	}
+	return false;
+}
+
+function openVimKeybindingsSettings(): void {
+	openModalRoute(MeModalRoute, meRoute.format({ kind: "section", name: "keys" }));
+	requestAnimationFrame(() => {
+		const input = document.querySelector<HTMLInputElement>('[data-keys-search] input, [data-keys-editor] input[type="search"], [data-keys-editor] input');
+		if (input !== null) {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			setter?.call(input, "Vim");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+			input.focus();
+		}
+	});
 }
 
 function triggerPinpointWithKind(kind: AnnotateNoteKind): boolean {

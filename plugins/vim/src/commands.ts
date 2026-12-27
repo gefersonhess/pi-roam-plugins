@@ -1,5 +1,7 @@
 import type { FacetSelf } from "@earendil-works/pi-roam/v1";
 import {
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
 	BoltIcon,
 	CallSplitIcon,
 	ChatBubbleIcon,
@@ -11,6 +13,7 @@ import {
 	FolderIcon,
 	FolderOpenIcon,
 	InfoIcon,
+	KeyboardIcon,
 	TerminalIcon,
 	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
@@ -125,6 +128,90 @@ export const ReviewNotes: Command = {
 	keys: ["ctrl+space shift+d", "space shift+d"],
 };
 
+/** Annotate the active selection or Pinpoint block as a Comment. */
+export const AnnotateComment: Command = {
+	id: vimPlugin.id("annotate-comment"),
+	title: messages.message("annotateComment"),
+	icon: ChatBubbleIcon,
+	keys: ["c"],
+};
+
+/** Annotate the active selection or Pinpoint block as a Replacement. */
+export const AnnotateReplace: Command = {
+	id: vimPlugin.id("annotate-replace"),
+	title: messages.message("annotateReplace"),
+	icon: EditIcon,
+	keys: ["r"],
+};
+
+/** Annotate the active selection or Pinpoint block for Removal. */
+export const AnnotateRemove: Command = {
+	id: vimPlugin.id("annotate-remove"),
+	title: messages.message("annotateRemove"),
+	icon: DescriptionIcon,
+	keys: ["d", "x"],
+};
+
+/** Annotate the active selection or Pinpoint block as a Question. */
+export const AnnotateQuestion: Command = {
+	id: vimPlugin.id("annotate-question"),
+	title: messages.message("annotateQuestion"),
+	icon: InfoIcon,
+	keys: ["q", "shift+/"],
+};
+
+/** Scroll the active transcript or side pane down one line. */
+export const ScrollDown: Command = {
+	id: vimPlugin.id("scroll-down"),
+	title: messages.message("scrollDown"),
+	icon: ArrowDownwardIcon,
+	keys: ["j"],
+	repeats: true,
+};
+
+/** Scroll the active transcript or side pane up one line. */
+export const ScrollUp: Command = {
+	id: vimPlugin.id("scroll-up"),
+	title: messages.message("scrollUp"),
+	icon: ArrowUpwardIcon,
+	keys: ["k"],
+	repeats: true,
+};
+
+/** Scroll the active transcript or side pane down half a page. */
+export const ScrollHalfDown: Command = {
+	id: vimPlugin.id("scroll-half-down"),
+	title: messages.message("scrollHalfDown"),
+	icon: ArrowDownwardIcon,
+	keys: ["ctrl+d"],
+	repeats: true,
+};
+
+/** Scroll the active transcript or side pane up half a page. */
+export const ScrollHalfUp: Command = {
+	id: vimPlugin.id("scroll-half-up"),
+	title: messages.message("scrollHalfUp"),
+	icon: ArrowUpwardIcon,
+	keys: ["ctrl+u"],
+	repeats: true,
+};
+
+/** Scroll the active transcript or side pane to the top. */
+export const ScrollTop: Command = {
+	id: vimPlugin.id("scroll-top"),
+	title: messages.message("scrollTop"),
+	icon: ArrowUpwardIcon,
+	keys: ["g g"],
+};
+
+/** Scroll the active transcript or side pane to the bottom. */
+export const ScrollBottom: Command = {
+	id: vimPlugin.id("scroll-bottom"),
+	title: messages.message("scrollBottom"),
+	icon: ArrowDownwardIcon,
+	keys: ["shift+g"],
+};
+
 /** Copy the focused or latest code block in the transcript to the clipboard. */
 export const YankCode: Command = {
 	id: vimPlugin.id("yank-code"),
@@ -141,6 +228,14 @@ export const YankAnswer: Command = {
 	keys: ["ctrl+space shift+y", "space shift+y"],
 };
 
+/** Open Pi Roam's Keyboard Shortcuts settings page filtered to Vim commands. */
+export const EditVimKeybindings: Command = {
+	id: vimPlugin.id("edit-keybindings"),
+	title: messages.message("editVimKeybindings"),
+	icon: KeyboardIcon,
+	keys: ["ctrl+space ?", "space ?"],
+};
+
 export const VIM_COMMANDS: readonly Command[] = [
 	SwitchAllSessions,
 	SwitchProject,
@@ -153,8 +248,19 @@ export const VIM_COMMANDS: readonly Command[] = [
 	JumpHints,
 	TogglePinpoint,
 	ReviewNotes,
+	AnnotateComment,
+	AnnotateReplace,
+	AnnotateRemove,
+	AnnotateQuestion,
+	ScrollDown,
+	ScrollUp,
+	ScrollHalfDown,
+	ScrollHalfUp,
+	ScrollTop,
+	ScrollBottom,
 	YankCode,
 	YankAnswer,
+	EditVimKeybindings,
 ];
 
 /** Registers all Vim plugin commands from the web facet. */

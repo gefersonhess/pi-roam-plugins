@@ -1,3 +1,5 @@
+import type { KeyStep, KeySteps } from "@earendil-works/pi-roam/v1";
+
 export interface WhichKeyEntry {
 	readonly key: string;
 	readonly displayKey: string;
@@ -13,6 +15,13 @@ export interface WhichKeySection {
 	readonly entries: readonly WhichKeyEntry[];
 }
 
+export interface LiveBoundKey {
+	readonly command: string;
+	readonly text: string;
+	readonly steps: KeySteps;
+	readonly args: unknown;
+}
+
 const GROUP_TITLES: Readonly<Record<WhichKeyEntry["group"], string>> = {
 	session: "Session, Project & Search",
 	tools: "Side Panes",
@@ -24,7 +33,8 @@ const GROUP_ORDER: readonly WhichKeyEntry["group"][] = ["session", "tools", "pan
 
 /**
  * Canonical Leader chord definitions for `<Space>` (Normal mode) and `Ctrl+Space` (Insert mode).
- * Used both to render the Which-Key popup and to dispatch second-step keys when `<Space>` is pressed in Composer Normal mode.
+ * Used as the baseline ordering and default labels, while live bindings from Pi Roam's `Commands` + `KeyRules`
+ * registry override or extend these entries dynamically whenever a person edits their shortcuts in Pi Roam.
  */
 export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	// Session, Project & Search
@@ -66,10 +76,13 @@ export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	{ key: "shift+d", displayKey: "D", label: "Review notes", commandId: "gefersonhess.vim.review-notes", group: "agent" },
 	{ key: "y", displayKey: "y", label: "Yank code block", commandId: "gefersonhess.vim.yank-code", group: "agent" },
 	{ key: "shift+y", displayKey: "Y", label: "Yank answer", commandId: "gefersonhess.vim.yank-answer", group: "agent" },
+	{ key: "?", displayKey: "?", label: "Edit Vim keybindings…", commandId: "gefersonhess.vim.edit-keybindings", group: "agent" },
 ];
 
 const HIDDEN_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	{ key: ".", displayKey: ".", label: "Project / workstream / repo…", commandId: "gefersonhess.vim.switch-project", group: "session" },
+	{ key: "shift+;", displayKey: ":", label: "Command menu", commandId: "pi.commands.open", group: "session" },
+	{ key: "shift+/", displayKey: "?", label: "Edit Vim keybindings…", commandId: "gefersonhess.vim.edit-keybindings", group: "agent" },
 	{ key: "shift+h", displayKey: "H", label: "Move pane left", commandId: "pi.layout.move-left", group: "panes" },
 	{ key: "shift+j", displayKey: "J", label: "Move pane down", commandId: "pi.layout.move-down", group: "panes" },
 	{ key: "shift+k", displayKey: "K", label: "Move pane up", commandId: "pi.layout.move-up", group: "panes" },
@@ -84,7 +97,153 @@ const HIDDEN_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	})),
 ];
 
-export function resolveLeaderEntry(secondKey: string): WhichKeyEntry | undefined {
+export function classifyCommandGroup(commandId: string): WhichKeyEntry["group"] {
+	if (
+		commandId.startsWith("gefersonhess.vim.toggle-changes") ||
+		commandId.startsWith("gefersonhess.vim.toggle-terminal") ||
+		commandId.startsWith("gefersonhess.vim.toggle-files") ||
+		commandId.startsWith("gefersonhess.vim.toggle-trail") ||
+		commandId.startsWith("gefersonhess.vim.toggle-info")
+	) {
+		return "tools";
+	}
+	if (commandId.startsWith("pi.layout.") || commandId === "pi.coding.close-side-panel") {
+		return "panes";
+	}
+	if (
+		commandId.startsWith("pi.coding.") ||
+		commandId.startsWith("pi.search.") ||
+		commandId.startsWith("pi.commands.") ||
+		commandId.startsWith("pi.chrome.") ||
+		commandId === "gefersonhess.vim.switch-session" ||
+		commandId === "gefersonhess.vim.switch-project"
+	) {
+		return "session";
+	}
+	return "agent";
+}
+
+function isLeaderFirstStep(step: KeyStep): boolean {
+	if (step.mod || step.alt || step.shift || step.super) return false;
+	return step.key.kind === "name" && step.key.name === "space";
+}
+
+export function secondStepToKey(step: KeyStep): string | undefined {
+	if (step.mod || step.ctrl || step.alt || step.super) return undefined;
+	if (step.key.kind !== "name") return undefined;
+	const name = step.key.name;
+	if (step.shift) {
+		if (name === "/") return "?";
+		return `shift+${name}`;
+	}
+	return name;
+}
+
+export function formatDisplayKey(secondKey: string): string {
+	if (secondKey === "space") return "SPC";
+	if (secondKey === "shift+;" || secondKey === ";") return "; / :";
+	if (secondKey === "shift+/" || secondKey === "?") return "?";
+	if (secondKey.startsWith("shift+") && secondKey.length === 7) {
+		return secondKey.slice(6).toUpperCase();
+	}
+	return secondKey;
+}
+
+/**
+ * Builds the live Leader table (`<Space> <key>` and `Ctrl+Space <key>`) from Pi Roam's effective bindings
+ * (`bindingsOf(commands, rules)`), merged with `DEFAULT_LEADER_ENTRIES` so any shortcut added, changed or removed in
+ * `keybindings.json` or the Keyboard Shortcuts UI (`?modal=pi.chrome.me/keys`) updates Which-Key and Leader dispatch live.
+ */
+export function buildLiveLeaderEntries(
+	byCommand: ReadonlyMap<string, readonly LiveBoundKey[]> | undefined,
+	commandTitleOf: (commandId: string) => string | undefined,
+): {
+	readonly visible: readonly WhichKeyEntry[];
+	readonly bySecondKey: ReadonlyMap<string, WhichKeyEntry>;
+} {
+	if (byCommand === undefined || byCommand.size === 0) {
+		const map = new Map<string, WhichKeyEntry>();
+		for (const entry of HIDDEN_LEADER_ENTRIES) map.set(entry.key, entry);
+		for (const entry of DEFAULT_LEADER_ENTRIES) map.set(entry.key, entry);
+		return { visible: DEFAULT_LEADER_ENTRIES, bySecondKey: map };
+	}
+
+	const defaultByCommandAndKey = new Map<string, WhichKeyEntry>();
+	for (const entry of [...DEFAULT_LEADER_ENTRIES, ...HIDDEN_LEADER_ENTRIES]) {
+		defaultByCommandAndKey.set(`${entry.commandId}:${entry.key}`, entry);
+	}
+
+	const discoveredByKey = new Map<string, WhichKeyEntry>();
+	for (const [commandId, boundKeys] of byCommand) {
+		for (const bound of boundKeys) {
+			if (bound.steps.length !== 2) continue;
+			const [first, second] = bound.steps;
+			if (!isLeaderFirstStep(first)) continue;
+			const secondKey = secondStepToKey(second);
+			if (secondKey === undefined || discoveredByKey.has(secondKey)) continue;
+
+			const preset =
+				defaultByCommandAndKey.get(`${commandId}:${secondKey}`) ??
+				DEFAULT_LEADER_ENTRIES.find((e) => e.commandId === commandId && e.args === bound.args);
+			const label = preset?.label ?? commandTitleOf(commandId) ?? commandId;
+			const group = preset?.group ?? classifyCommandGroup(commandId);
+			const displayKey = preset?.key === secondKey ? preset.displayKey : formatDisplayKey(secondKey);
+
+			discoveredByKey.set(secondKey, {
+				key: secondKey,
+				displayKey,
+				label,
+				commandId,
+				group,
+				...(bound.args !== undefined ? { args: bound.args } : {}),
+			});
+		}
+	}
+
+	// Also include DEFAULT_LEADER_ENTRIES for commands that aren't overridden in `byCommand` so the plugin works out-of-the-box
+	// even without a custom `keybindings.json`.
+	for (const entry of [...DEFAULT_LEADER_ENTRIES, ...HIDDEN_LEADER_ENTRIES]) {
+		if (!discoveredByKey.has(entry.key)) {
+			// Check whether the user explicitly rebound this command to a different leader key.
+			const boundList = byCommand.get(entry.commandId);
+			const hasAnyLeaderChord =
+				boundList?.some((b) => b.steps.length === 2 && isLeaderFirstStep(b.steps[0])) ?? false;
+			if (!hasAnyLeaderChord) {
+				discoveredByKey.set(entry.key, entry);
+			}
+		}
+	}
+
+	const hiddenKeys = new Set(HIDDEN_LEADER_ENTRIES.map((e) => e.key));
+	const visible: WhichKeyEntry[] = [];
+	const seenVisible = new Set<string>();
+
+	// Preserve canonical order for default entries first, then append any newly added custom user leader chords.
+	for (const def of DEFAULT_LEADER_ENTRIES) {
+		const live = discoveredByKey.get(def.key);
+		if (live !== undefined && !hiddenKeys.has(live.key)) {
+			visible.push(live);
+			seenVisible.add(live.key);
+		}
+	}
+	for (const [key, entry] of discoveredByKey) {
+		if (!seenVisible.has(key) && !hiddenKeys.has(key)) {
+			visible.push(entry);
+			seenVisible.add(key);
+		}
+	}
+
+	return { visible, bySecondKey: discoveredByKey };
+}
+
+export function resolveLeaderEntry(
+	secondKey: string,
+	liveBySecondKey?: ReadonlyMap<string, WhichKeyEntry>,
+): WhichKeyEntry | undefined {
+	if (liveBySecondKey !== undefined) {
+		const found = liveBySecondKey.get(secondKey);
+		if (found !== undefined) return found;
+	}
 	return (
 		DEFAULT_LEADER_ENTRIES.find((item) => item.key === secondKey) ??
 		HIDDEN_LEADER_ENTRIES.find((item) => item.key === secondKey)
@@ -102,7 +261,7 @@ export function groupWhichKeyEntries(
 }
 
 /**
- * Matches a `KeyboardEvent`-like input to a second-step key name in `DEFAULT_LEADER_ENTRIES`.
+ * Matches a `KeyboardEvent`-like input to a second-step key name in `DEFAULT_LEADER_ENTRIES` / `buildLiveLeaderEntries`.
  */
 export function normalizeLeaderSecondKey(event: {
 	readonly key: string;
@@ -114,6 +273,7 @@ export function normalizeLeaderSecondKey(event: {
 	if (event.ctrlKey || event.altKey || event.metaKey) return undefined;
 	if (event.key === " ") return "space";
 	if (event.key === ":") return ";";
+	if (event.key === "?") return "?";
 	if (event.key.length === 1) {
 		const lower = event.key.toLowerCase();
 		if (event.shiftKey && /^[a-z]$/.test(lower)) {
