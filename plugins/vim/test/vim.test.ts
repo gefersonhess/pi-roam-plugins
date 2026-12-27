@@ -15,6 +15,7 @@ import {
 	VIM_COMMANDS,
 } from "../src/commands.ts";
 import { generateHintLabels } from "../src/jump-hints.ts";
+import { leaderEventKey, matchesInsertLeader } from "../src/preferences.ts";
 import { INITIAL_VIM_STATE, stepVim, type VimState } from "../src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
@@ -108,10 +109,18 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions and
 	}
 	assert.equal(text, "hello world\nsecond line");
 
-	// Space in Normal mode triggers leader
+	// Space in Normal mode triggers leader; custom leader key (e.g. ",") also works
 	const leader = stepVim(state, { text, cursor }, { key: " " });
 	assert.equal(leader.handled, true);
 	assert.deepEqual(leader.effect, { kind: "leader" });
+
+	const commaLeader = stepVim(state, { text, cursor }, { key: "," }, leaderEventKey(","));
+	assert.equal(commaLeader.handled, true);
+	assert.deepEqual(commaLeader.effect, { kind: "leader" });
+	assert.equal(matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "ctrl+space"), true);
+	assert.equal(matchesInsertLeader({ key: ";", code: "Semicolon", ctrlKey: true }, "ctrl+;"), true);
+	assert.equal(matchesInsertLeader({ key: " ", code: "Space", altKey: true }, "alt+space"), true);
+	assert.equal(matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "none"), false);
 
 	// Ctrl+d in Normal mode scrolls transcript down
 	const scroll = stepVim(state, { text, cursor }, { key: "d", ctrlKey: true });
@@ -219,6 +228,24 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 		);
 		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.commandId, "pi.files.open");
 		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.label, "Open file…");
+	}
+	// Custom leader key adapts double-tap session switcher and discovers custom `<leader> <key>` chords
+	const commaBinding = parseKey(", z");
+	assert.equal(commaBinding.kind, "key");
+	if (commaBinding.kind === "key") {
+		const liveComma = buildLiveLeaderEntries(
+			new Map([
+				[
+					"pi.layout.zoom",
+					[{ command: "pi.layout.zoom", text: commaBinding.text, steps: commaBinding.steps, args: undefined }],
+				],
+			]),
+			() => undefined,
+			",",
+			"ctrl+;",
+		);
+		assert.equal(resolveLeaderEntry(",", liveComma.bySecondKey)?.commandId, "gefersonhess.vim.switch-session");
+		assert.equal(resolveLeaderEntry("z", liveComma.bySecondKey)?.commandId, "pi.layout.zoom");
 	}
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.scroll-down"));
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.annotate-comment"));

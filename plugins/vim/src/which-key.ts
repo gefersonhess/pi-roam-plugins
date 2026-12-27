@@ -1,4 +1,5 @@
 import type { KeyStep, KeySteps } from "@earendil-works/pi-roam/v1";
+import { type InsertLeaderKeyValue, type LeaderKeyValue, leaderDisplayLabel } from "./preferences.ts";
 
 export interface WhichKeyEntry {
 	readonly key: string;
@@ -123,9 +124,25 @@ export function classifyCommandGroup(commandId: string): WhichKeyEntry["group"] 
 	return "agent";
 }
 
-function isLeaderFirstStep(step: KeyStep): boolean {
-	if (step.mod || step.alt || step.shift || step.super) return false;
-	return step.key.kind === "name" && step.key.name === "space";
+function isLeaderFirstStep(
+	step: KeyStep,
+	leaderKey: LeaderKeyValue,
+	insertLeaderKey: InsertLeaderKeyValue,
+): boolean {
+	if (step.mod || step.shift || step.super) return false;
+	if (step.key.kind !== "name") return false;
+	const name = step.key.name;
+	// Plain leader key (e.g. `space`, `,`, `\`, `;`)
+	if (!step.ctrl && !step.alt && (name === leaderKey || name === "space")) {
+		return true;
+	}
+	// Insert-mode leader chord (e.g. `ctrl+space`, `ctrl+;`, `alt+space`)
+	if (insertLeaderKey === "ctrl+space" && step.ctrl && !step.alt && name === "space") return true;
+	if (insertLeaderKey === "ctrl+;" && step.ctrl && !step.alt && name === ";") return true;
+	if (insertLeaderKey === "alt+space" && step.alt && !step.ctrl && name === "space") return true;
+	// Also recognize default `ctrl+space` bindings declared by plugins
+	if (step.ctrl && !step.alt && name === "space") return true;
+	return false;
 }
 
 export function secondStepToKey(step: KeyStep): string | undefined {
@@ -150,26 +167,38 @@ export function formatDisplayKey(secondKey: string): string {
 }
 
 /**
- * Builds the live Leader table (`<Space> <key>` and `Ctrl+Space <key>`) from Pi Roam's effective bindings
+ * Builds the live Leader table (`<Leader> <key>` and `<InsertLeader> <key>`) from Pi Roam's effective bindings
  * (`bindingsOf(commands, rules)`), merged with `DEFAULT_LEADER_ENTRIES` so any shortcut added, changed or removed in
  * `keybindings.json` or the Keyboard Shortcuts UI (`?modal=pi.chrome.me/keys`) updates Which-Key and Leader dispatch live.
  */
 export function buildLiveLeaderEntries(
 	byCommand: ReadonlyMap<string, readonly LiveBoundKey[]> | undefined,
 	commandTitleOf: (commandId: string) => string | undefined,
+	leaderKey: LeaderKeyValue = "space",
+	insertLeaderKey: InsertLeaderKeyValue = "ctrl+space",
 ): {
 	readonly visible: readonly WhichKeyEntry[];
 	readonly bySecondKey: ReadonlyMap<string, WhichKeyEntry>;
 } {
+	const adaptedDefaults: readonly WhichKeyEntry[] = DEFAULT_LEADER_ENTRIES.map((entry) =>
+		entry.key === "space" && leaderKey !== "space"
+			? { ...entry, key: leaderKey, displayKey: leaderDisplayLabel(leaderKey) }
+			: entry,
+	);
+
 	if (byCommand === undefined || byCommand.size === 0) {
 		const map = new Map<string, WhichKeyEntry>();
 		for (const entry of HIDDEN_LEADER_ENTRIES) map.set(entry.key, entry);
-		for (const entry of DEFAULT_LEADER_ENTRIES) map.set(entry.key, entry);
-		return { visible: DEFAULT_LEADER_ENTRIES, bySecondKey: map };
+		for (const entry of adaptedDefaults) map.set(entry.key, entry);
+		if (leaderKey !== "space") {
+			const switcher = adaptedDefaults.find((e) => e.commandId === "gefersonhess.vim.switch-session");
+			if (switcher !== undefined) map.set("space", switcher);
+		}
+		return { visible: adaptedDefaults, bySecondKey: map };
 	}
 
 	const defaultByCommandAndKey = new Map<string, WhichKeyEntry>();
-	for (const entry of [...DEFAULT_LEADER_ENTRIES, ...HIDDEN_LEADER_ENTRIES]) {
+	for (const entry of [...adaptedDefaults, ...HIDDEN_LEADER_ENTRIES]) {
 		defaultByCommandAndKey.set(`${entry.commandId}:${entry.key}`, entry);
 	}
 
@@ -178,13 +207,18 @@ export function buildLiveLeaderEntries(
 		for (const bound of boundKeys) {
 			if (bound.steps.length !== 2) continue;
 			const [first, second] = bound.steps;
-			if (!isLeaderFirstStep(first)) continue;
-			const secondKey = secondStepToKey(second);
-			if (secondKey === undefined || discoveredByKey.has(secondKey)) continue;
+			if (!isLeaderFirstStep(first, leaderKey, insertLeaderKey)) continue;
+			const rawSecondKey = secondStepToKey(second);
+			if (rawSecondKey === undefined) continue;
+			const secondKey =
+				rawSecondKey === "space" && commandId === "gefersonhess.vim.switch-session" && leaderKey !== "space"
+					? leaderKey
+					: rawSecondKey;
+			if (discoveredByKey.has(secondKey)) continue;
 
 			const preset =
 				defaultByCommandAndKey.get(`${commandId}:${secondKey}`) ??
-				DEFAULT_LEADER_ENTRIES.find((e) => e.commandId === commandId && e.args === bound.args);
+				adaptedDefaults.find((e) => e.commandId === commandId && e.args === bound.args);
 			const label = preset?.label ?? commandTitleOf(commandId) ?? commandId;
 			const group = preset?.group ?? classifyCommandGroup(commandId);
 			const displayKey = preset?.key === secondKey ? preset.displayKey : formatDisplayKey(secondKey);
@@ -200,14 +234,15 @@ export function buildLiveLeaderEntries(
 		}
 	}
 
-	// Also include DEFAULT_LEADER_ENTRIES for commands that aren't overridden in `byCommand` so the plugin works out-of-the-box
+	// Also include adaptedDefaults for commands that aren't overridden in `byCommand` so the plugin works out-of-the-box
 	// even without a custom `keybindings.json`.
-	for (const entry of [...DEFAULT_LEADER_ENTRIES, ...HIDDEN_LEADER_ENTRIES]) {
+	for (const entry of [...adaptedDefaults, ...HIDDEN_LEADER_ENTRIES]) {
 		if (!discoveredByKey.has(entry.key)) {
 			// Check whether the user explicitly rebound this command to a different leader key.
 			const boundList = byCommand.get(entry.commandId);
 			const hasAnyLeaderChord =
-				boundList?.some((b) => b.steps.length === 2 && isLeaderFirstStep(b.steps[0])) ?? false;
+				boundList?.some((b) => b.steps.length === 2 && isLeaderFirstStep(b.steps[0], leaderKey, insertLeaderKey)) ??
+				false;
 			if (!hasAnyLeaderChord) {
 				discoveredByKey.set(entry.key, entry);
 			}
@@ -219,7 +254,7 @@ export function buildLiveLeaderEntries(
 	const seenVisible = new Set<string>();
 
 	// Preserve canonical order for default entries first, then append any newly added custom user leader chords.
-	for (const def of DEFAULT_LEADER_ENTRIES) {
+	for (const def of adaptedDefaults) {
 		const live = discoveredByKey.get(def.key);
 		if (live !== undefined && !hiddenKeys.has(live.key)) {
 			visible.push(live);

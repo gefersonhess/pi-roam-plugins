@@ -54,6 +54,12 @@ import {
 	runCommand,
 } from "@earendil-works/pi-roam/v1/web/kit";
 import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
+import {
+	PreferenceChoice,
+	type PreferenceControlProps,
+	preferenceView,
+	usePreference,
+} from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
@@ -101,6 +107,16 @@ import {
 	YankCode,
 } from "./src/commands.ts";
 import { collectHintTargets, type HintTarget } from "./src/jump-hints.ts";
+import {
+	INSERT_LEADER_KEYS,
+	InsertLeaderKey,
+	insertLeaderDisplayLabel,
+	LEADER_KEYS,
+	LeaderKey,
+	leaderDisplayLabel,
+	leaderEventKey,
+	matchesInsertLeader,
+} from "./src/preferences.ts";
 import { INITIAL_VIM_STATE, stepVim, type VimMode, type VimState } from "./src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
@@ -161,6 +177,20 @@ function showToast(text: string): void {
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 	registerVimCommands(self);
+	preferenceView(self, {
+		preference: LeaderKey,
+		title: messages.message("leaderKeyTitle"),
+		description: messages.message("leaderKeyDescription"),
+		group: messages.message("vimPreferencesGroup"),
+		component: LeaderKeyPicker,
+	});
+	preferenceView(self, {
+		preference: InsertLeaderKey,
+		title: messages.message("insertLeaderKeyTitle"),
+		description: messages.message("insertLeaderKeyDescription"),
+		group: messages.message("vimPreferencesGroup"),
+		component: InsertLeaderKeyPicker,
+	});
 	composerPart(self, {
 		slot: "footer",
 		part: vimPlugin.id("mode-badge"),
@@ -168,6 +198,58 @@ export default defineFacet((_host, self) => {
 	});
 	pageHold(self, VimPageHold);
 });
+
+function LeaderKeyPicker(named: PreferenceControlProps) {
+	const [leaderKey, set] = usePreference(LeaderKey);
+	const { t } = useMessages(messages);
+	const labelFor = (value: (typeof LEADER_KEYS)[number]): string => {
+		switch (value) {
+			case "space":
+				return t("leaderSpace");
+			case ",":
+				return t("leaderComma");
+			case "\\":
+				return t("leaderBackslash");
+			case ";":
+				return t("leaderSemicolon");
+		}
+	};
+	return (
+		<PreferenceChoice
+			data={{ "data-preference-choice": LeaderKey.name }}
+			onPick={set}
+			options={LEADER_KEYS.map((value) => ({ value, label: labelFor(value) }))}
+			value={leaderKey}
+			{...named}
+		/>
+	);
+}
+
+function InsertLeaderKeyPicker(named: PreferenceControlProps) {
+	const [insertLeaderKey, set] = usePreference(InsertLeaderKey);
+	const { t } = useMessages(messages);
+	const labelFor = (value: (typeof INSERT_LEADER_KEYS)[number]): string => {
+		switch (value) {
+			case "ctrl+space":
+				return t("insertLeaderCtrlSpace");
+			case "ctrl+;":
+				return t("insertLeaderCtrlSemicolon");
+			case "alt+space":
+				return t("insertLeaderAltSpace");
+			case "none":
+				return t("insertLeaderNone");
+		}
+	};
+	return (
+		<PreferenceChoice
+			data={{ "data-preference-choice": InsertLeaderKey.name }}
+			onPick={set}
+			options={INSERT_LEADER_KEYS.map((value) => ({ value, label: labelFor(value) }))}
+			value={insertLeaderKey}
+			{...named}
+		/>
+	);
+}
 
 function ComposerVimFooter() {
 	const { t } = useMessages(messages);
@@ -210,6 +292,8 @@ function VimPageHold() {
 	const menu = useRegistry(CommandMenu);
 	const declaredCommands = useRegistry(Commands);
 	const keyRules = useRegistry(KeyRules);
+	const [leaderKey] = usePreference(LeaderKey);
+	const [insertLeaderKey] = usePreference(InsertLeaderKey);
 	const tabs = useSyncExternalStore(subscribeStore, () => store.tabs);
 	const [leaderPending, setLeaderPending] = useState(false);
 	const [nativePending, setNativePending] = useState(false);
@@ -220,11 +304,16 @@ function VimPageHold() {
 	// Live effective keybindings from Pi Roam's registry (`Commands` + `KeyRules`: defaults + keybindings.json + user UI overrides).
 	const liveLeader = useMemo(() => {
 		const bindings = bindingsOf(declaredCommands, keyRules, appleDevice());
-		return buildLiveLeaderEntries(bindings.byCommand, (commandId) => {
-			const declared = declaredCommands?.get(commandId)?.value;
-			return declared === undefined ? undefined : messageText(declared.title);
-		});
-	}, [declaredCommands, keyRules, messageText]);
+		return buildLiveLeaderEntries(
+			bindings.byCommand,
+			(commandId) => {
+				const declared = declaredCommands?.get(commandId)?.value;
+				return declared === undefined ? undefined : messageText(declared.title);
+			},
+			leaderKey,
+			insertLeaderKey,
+		);
+	}, [declaredCommands, keyRules, messageText, leaderKey, insertLeaderKey]);
 
 	const matchTogglePinpoint = useKeyMatch(TogglePinpoint);
 	const matchAnnotateComment = useKeyMatch(AnnotateComment);
@@ -552,15 +641,8 @@ function VimPageHold() {
 				}
 			}
 
-			// 2b. Ctrl+Space anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
-			if (
-				!inOverlay &&
-				event.ctrlKey &&
-				!event.metaKey &&
-				!event.altKey &&
-				!event.shiftKey &&
-				(event.code === "Space" || event.key === " ")
-			) {
+			// 2b. Configured Insert-mode Leader chord (default Ctrl+Space) anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
+			if (!inOverlay && matchesInsertLeader(event, insertLeaderKey)) {
 				event.preventDefault();
 				event.stopPropagation();
 				setLeaderPending(true);
@@ -610,13 +692,18 @@ function VimPageHold() {
 					return;
 				}
 				const buffer = readDomBuffer(prompt);
-				const stepped = stepVim(store.vimState, buffer, {
-					key: event.key,
-					ctrlKey: event.ctrlKey,
-					metaKey: event.metaKey,
-					altKey: event.altKey,
-					shiftKey: event.shiftKey,
-				});
+				const stepped = stepVim(
+					store.vimState,
+					buffer,
+					{
+						key: event.key,
+						ctrlKey: event.ctrlKey,
+						metaKey: event.metaKey,
+						altKey: event.altKey,
+						shiftKey: event.shiftKey,
+					},
+					leaderEventKey(leaderKey),
+				);
 				if (!stepped.handled) return;
 
 				event.preventDefault();
@@ -668,7 +755,7 @@ function VimPageHold() {
 
 			if (event.ctrlKey) return;
 
-			if (event.key === " " && !event.shiftKey) {
+			if (event.key === leaderEventKey(leaderKey) && !event.shiftKey) {
 				event.preventDefault();
 				event.stopPropagation();
 				setLeaderPending(true);
@@ -843,6 +930,8 @@ function VimPageHold() {
 	}, [
 		hints,
 		hintInput,
+		insertLeaderKey,
+		leaderKey,
 		leaderPending,
 		liveLeader.bySecondKey,
 		matchAnnotateComment,
@@ -860,6 +949,10 @@ function VimPageHold() {
 
 	const sections = useMemo(() => groupWhichKeyEntries(liveLeader.visible), [liveLeader.visible]);
 	const showWhichKey = leaderPending || nativePending;
+	const leaderHeaderHint =
+		insertLeaderKey === "none"
+			? leaderDisplayLabel(leaderKey)
+			: `${leaderDisplayLabel(leaderKey)} / ${insertLeaderDisplayLabel(insertLeaderKey)}`;
 
 	return (
 		<>
@@ -867,7 +960,9 @@ function VimPageHold() {
 				? createPortal(
 						<aside aria-label={t("whichKeyTitle")} className="pi-vim-which-key" data-vim-which-key="">
 							<div className="pi-vim-which-key-header">
-								<span>{t("whichKeyTitle")} (SPC / Ctrl+Space)</span>
+								<span>
+									{t("whichKeyTitle")} ({leaderHeaderHint})
+								</span>
 								<span className="pi-vim-which-key-hint">ESC to cancel</span>
 							</div>
 							<div className="pi-vim-which-key-grid">

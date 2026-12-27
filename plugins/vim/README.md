@@ -14,8 +14,8 @@ Modal Vim editing in the composer, transcript keyboard navigation, home-row jump
   - **Transcript & tab control from Composer Normal mode**: `Ctrl+d` / `Ctrl+u` scrolls the active pane half a page; `H` / `L` and `gt` / `gT` switch session tabs; pressing `Escape` a second time in Normal mode blurs the composer so you can navigate the transcript directly.
 
 ### 2. Unified Leader & Live Which-Key Popup (`<Space>` & `Ctrl+Space`)
-- Press **`<Space>`** in Normal mode (or outside any text field) or **`Ctrl+Space`** from anywhere (including Composer `INSERT` mode and the Terminal) to open the **Which-Key** popup.
-- **Live registry sync**: Which-Key reads Pi Roam's effective keybindings (`Commands` + `KeyRules`) in real time. Any `<Space> <key>` or `Ctrl+Space <key>` chord you add, change, or remove in **Your preferences → Keyboard shortcuts** or `keybindings.json` updates the Which-Key popup and dispatcher immediately.
+- Press **`<Space>`** (configurable to `,`, `\`, or `;`) in Normal mode or outside any text field, or **`Ctrl+Space`** (configurable to `Ctrl+;`, `Alt+Space`, or disabled) from anywhere (including Composer `INSERT` mode and the Terminal) to open the **Which-Key** popup.
+- **Live registry sync**: Which-Key reads Pi Roam's effective keybindings (`Commands` + `KeyRules`) in real time. Any `<Leader> <key>` or `<InsertLeader> <key>` chord you add, change, or remove in **Your preferences → Keyboard shortcuts** or `keybindings.json` updates the Which-Key popup and dispatcher immediately.
 
 ### 3. Global Session & Project Switchers
 - **Switch session (`<Leader> <Space>`)**: searches across all sessions in the Pi, ranked with **Waiting for you** (blocked on `ask` / `needs-you`) first, **Working** second, and **Recent sessions** third.
@@ -49,9 +49,16 @@ Works seamlessly with Pedro Klein's **Annotate** (`pedroklein.annotate`) plugin:
 
 ---
 
-## Configuring Keybindings
+## Configuring Keybindings & Leader Key
 
-All 24 Vim actions are registered as native Pi Roam `Command`s, so you can customize them either visually in the UI or declaratively in `keybindings.json`.
+All 24 Vim actions are registered as native Pi Roam `Command`s, and the Leader keys are personal Pi Roam preferences, so you can customize everything visually in the UI or declaratively in `keybindings.json`.
+
+### Change the Leader Key
+1. Click your profile avatar in the bottom-left corner → **Your preferences → Preferences** (`?modal=pi.chrome.me/preferences`).
+2. Under the **Vim** section:
+   - **Leader key**: choose between **`Space (SPC)`** (default), **`Comma (,)`**, **`Backslash (\)`**, or **`Semicolon (;)`**.
+   - **Insert-mode leader chord**: choose between **`Ctrl+Space`** (default), **`Ctrl+;`**, **`Alt+Space`**, or **`Disabled`**.
+3. The Which-Key popup, Composer Normal mode, and double-tap session switcher (`<Leader> <Leader>`) update immediately.
 
 ### Method 1: Edit in Pi Roam's Keyboard Shortcuts UI (Recommended)
 1. Press **`<Space> ?`** (or **`Ctrl+Space ?`**), or click your profile avatar in the bottom-left corner → **Your preferences → Keyboard shortcuts** (`?modal=pi.chrome.me/keys`).

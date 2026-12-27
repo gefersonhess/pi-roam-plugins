@@ -180,8 +180,9 @@ function visualRange(
 
 /**
  * Pure Vim key step over `state` and `buffer`.
+ * `leaderKey` defaults to `" "` (Space) and can be customized via the Vim preferences.
  */
-export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput): VimStepResult {
+export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, leaderKey = " "): VimStepResult {
 	const { text, cursor } = buffer;
 	const { key, ctrlKey = false, metaKey = false, altKey = false } = input;
 
@@ -304,8 +305,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput): Vi
 		};
 	}
 
-	// Space in Normal mode triggers the Leader / Which-Key menu.
-	if (key === " " && state.pendingOp === "") {
+	// Configured Leader key in Normal mode triggers the Leader / Which-Key menu.
+	if (key === leaderKey && state.pendingOp === "") {
 		return {
 			handled: true,
 			state,
