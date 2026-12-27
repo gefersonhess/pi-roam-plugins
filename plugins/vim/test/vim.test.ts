@@ -190,6 +190,8 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "w" && e.commandId === "gefersonhess.vim.switch-project"));
 	assert.equal(resolveLeaderEntry(".")?.commandId, "gefersonhess.vim.switch-project");
 	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "g" && e.commandId === "gefersonhess.vim.toggle-changes"));
+	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "d" && e.commandId === "gefersonhess.vim.toggle-pinpoint"));
+	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "shift+d" && e.commandId === "gefersonhess.vim.review-notes"));
 	assert.equal(normalizeLeaderSecondKey({ key: " " }), "space");
 	assert.equal(normalizeLeaderSecondKey({ key: "g" }), "g");
 	assert.equal(normalizeLeaderSecondKey({ key: "Y", shiftKey: true }), "shift+y");

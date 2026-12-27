@@ -16,6 +16,8 @@ export const messages = vimPlugin.messages({
 		toggleInfo: "Toggle Session Info pane",
 		focusComposer: "Focus composer",
 		jumpHints: "Jump to element with hints",
+		togglePinpoint: "Toggle Annotate Pinpoint mode",
+		reviewNotes: "Open Annotate Notes review",
 		yankCode: "Yank latest code block",
 		yankAnswer: "Yank latest answer",
 		modeNormal: "NORMAL",

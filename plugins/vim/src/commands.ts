@@ -12,6 +12,7 @@ import {
 	FolderOpenIcon,
 	InfoIcon,
 	TerminalIcon,
+	ViewAgendaIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import type { SessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
 import type { PaneId } from "@earendil-works/pi-roam/v1/web/layout";
@@ -108,6 +109,22 @@ export const JumpHints: Command = {
 	keys: ["f", "ctrl+space o", "space o"],
 };
 
+/** Toggle Annotate's Pinpoint block-selection mode in the session transcript. */
+export const TogglePinpoint: Command = {
+	id: vimPlugin.id("toggle-pinpoint"),
+	title: messages.message("togglePinpoint"),
+	icon: ViewAgendaIcon,
+	keys: ["m", "ctrl+space d", "space d"],
+};
+
+/** Open Annotate's queued Notes review popover. */
+export const ReviewNotes: Command = {
+	id: vimPlugin.id("review-notes"),
+	title: messages.message("reviewNotes"),
+	icon: ChatBubbleIcon,
+	keys: ["ctrl+space shift+d", "space shift+d"],
+};
+
 /** Copy the focused or latest code block in the transcript to the clipboard. */
 export const YankCode: Command = {
 	id: vimPlugin.id("yank-code"),
@@ -134,6 +151,8 @@ export const VIM_COMMANDS: readonly Command[] = [
 	ToggleInfo,
 	FocusComposer,
 	JumpHints,
+	TogglePinpoint,
+	ReviewNotes,
 	YankCode,
 	YankAnswer,
 ];

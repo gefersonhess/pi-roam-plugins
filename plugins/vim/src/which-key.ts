@@ -62,6 +62,8 @@ export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	{ key: "s", displayKey: "s", label: "Stop agent run", commandId: "pi.transcript.stop-run", group: "agent" },
 	{ key: "i", displayKey: "i", label: "Focus composer", commandId: "gefersonhess.vim.focus-composer", group: "agent" },
 	{ key: "o", displayKey: "o", label: "Jump hints", commandId: "gefersonhess.vim.jump-hints", group: "agent" },
+	{ key: "d", displayKey: "d (m)", label: "Annotate Pinpoint", commandId: "gefersonhess.vim.toggle-pinpoint", group: "agent" },
+	{ key: "shift+d", displayKey: "D", label: "Review notes", commandId: "gefersonhess.vim.review-notes", group: "agent" },
 	{ key: "y", displayKey: "y", label: "Yank code block", commandId: "gefersonhess.vim.yank-code", group: "agent" },
 	{ key: "shift+y", displayKey: "Y", label: "Yank answer", commandId: "gefersonhess.vim.yank-answer", group: "agent" },
 ];

@@ -60,7 +60,8 @@ import {
 	resolveNextTabPane,
 	resolveNthTabPane,
 	resolveSessionStatus,
-	 type SessionStatusKind,
+	type SessionStatusKind,
+	ReviewNotes,
 	sessionStatusBadge,
 	sessionStatusPriority,
 	SwitchAllSessions,
@@ -68,6 +69,7 @@ import {
 	ToggleChanges,
 	ToggleFiles,
 	ToggleInfo,
+	TogglePinpoint,
 	ToggleTerminal,
 	ToggleTrail,
 	toggleSidePart,
@@ -262,6 +264,14 @@ function VimPageHold() {
 		}
 	});
 
+	useCommand(TogglePinpoint, () => {
+		toggleAnnotatePinpoint();
+	});
+
+	useCommand(ReviewNotes, () => {
+		openAnnotateReview();
+	});
+
 	useCommand(YankCode, () => {
 		const code = findLatestCodeText();
 		if (code !== null && navigator.clipboard !== undefined) {
@@ -414,6 +424,44 @@ function VimPageHold() {
 			const prompt = findComposerPrompt();
 			const inOverlay = isInsideOverlay(active);
 
+			// 2a. Annotate Note Editor (`[data-annotate-editor]`): Tab / Shift+Tab cycles note kinds (Comment, Replace, Remove, Question).
+			const annotateEditor =
+				active instanceof Element ? active.closest<HTMLElement>("[data-annotate-editor]") : null;
+			if (
+				annotateEditor !== null &&
+				event.key === "Tab" &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey
+			) {
+				if (cycleAnnotateEditorKind(annotateEditor, event.shiftKey ? -1 : 1)) {
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+			}
+
+			// 2a-bis. Annotate Selection Bar (`[data-annotate-bar]`): c/r/d/x/q/? picks the note kind on the selected text.
+			const annotateBar = document.querySelector<HTMLElement>("[data-annotate-bar]");
+			if (
+				annotateBar !== null &&
+				annotateEditor === null &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.altKey
+			) {
+				const kind = mapKeyToAnnotateKind(event.key);
+				if (kind !== undefined) {
+					const askBtn = annotateBar.querySelector<HTMLElement>(`[data-annotate-ask="${kind}"]`);
+					if (askBtn !== null) {
+						event.preventDefault();
+						event.stopPropagation();
+						askBtn.click();
+						return;
+					}
+				}
+			}
+
 			// 2b. Ctrl+Space anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
 			if (
 				!inOverlay &&
@@ -532,6 +580,37 @@ function VimPageHold() {
 				return;
 			}
 
+			// 4a. When Annotate Pinpoint (`[data-annotate-pinpoint="on"]`) is active:
+			// - Yield j, k, ArrowDown, ArrowUp, Enter, Escape to Annotate's document-level Pinpoint listener.
+			// - Support c / r / d / x / q / ? to open the note editor on the framed block with that note kind.
+			// - Support m to toggle Pinpoint off.
+			if (isAnnotatePinpointActive()) {
+				if (event.key === "m") {
+					event.preventDefault();
+					event.stopPropagation();
+					toggleAnnotatePinpoint();
+					return;
+				}
+				const kind = mapKeyToAnnotateKind(event.key);
+				if (kind !== undefined) {
+					if (triggerPinpointWithKind(kind)) {
+						event.preventDefault();
+						event.stopPropagation();
+						return;
+					}
+				}
+				if (
+					event.key === "j" ||
+					event.key === "k" ||
+					event.key === "ArrowDown" ||
+					event.key === "ArrowUp" ||
+					event.key === "Enter" ||
+					event.key === "Escape"
+				) {
+					return;
+				}
+			}
+
 			if (transcriptGPending.current) {
 				transcriptGPending.current = false;
 				if (event.key === "g") {
@@ -576,6 +655,12 @@ function VimPageHold() {
 					event.preventDefault();
 					runDispatchedCommand("pi.layout.next-tab");
 					break;
+				case "m":
+					if (toggleAnnotatePinpoint()) {
+						event.preventDefault();
+						event.stopPropagation();
+					}
+					break;
 			}
 		};
 
@@ -591,8 +676,37 @@ function VimPageHold() {
 				}
 			}
 			const prompt = findComposerPrompt();
-			if (prompt !== null && target !== prompt && !prompt.contains(target) && store.vimState.mode !== "normal") {
+			if (prompt !== null && (target === prompt || prompt.contains(target))) {
+				if (store.vimState.mode !== "insert") {
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+				}
+			} else if (prompt !== null && store.vimState.mode !== "normal") {
 				setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+			}
+		};
+
+		const onPointerDown = (event: PointerEvent) => {
+			setLeaderPending(false);
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const prompt = findComposerPrompt();
+			if (prompt === null) return;
+			if (target === prompt || prompt.contains(target)) {
+				if (store.vimState.mode !== "insert") {
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+				}
+				return;
+			}
+			const field = target.closest("[data-composer-field]");
+			if (field !== null && field.contains(prompt) && target.closest("button, a, input, [role=\"button\"], [role=\"menuitem\"]") === null) {
+				if (store.vimState.mode !== "insert") {
+					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", anchor: null });
+				}
+				if (document.activeElement !== prompt && !prompt.contains(document.activeElement)) {
+					requestAnimationFrame(() => {
+						prompt.focus();
+					});
+				}
 			}
 		};
 
@@ -608,14 +722,13 @@ function VimPageHold() {
 			}
 		};
 
-		const cancelLeader = () => setLeaderPending(false);
 		window.addEventListener("keydown", onKeyDown, true);
-		window.addEventListener("pointerdown", cancelLeader, true);
+		window.addEventListener("pointerdown", onPointerDown, true);
 		window.addEventListener("focusin", onFocusIn, true);
 		window.addEventListener("click", onTabClick, true);
 		return () => {
 			window.removeEventListener("keydown", onKeyDown, true);
-			window.removeEventListener("pointerdown", cancelLeader, true);
+			window.removeEventListener("pointerdown", onPointerDown, true);
 			window.removeEventListener("focusin", onFocusIn, true);
 			window.removeEventListener("click", onTabClick, true);
 		};
@@ -681,6 +794,107 @@ function VimPageHold() {
 
 function findComposerPrompt(): HTMLElement | null {
 	return document.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
+}
+
+type AnnotateNoteKind = "comment" | "replace" | "remove" | "question";
+const ANNOTATE_NOTE_KINDS: readonly AnnotateNoteKind[] = ["comment", "replace", "remove", "question"];
+
+export function mapKeyToAnnotateKind(key: string): AnnotateNoteKind | undefined {
+	switch (key) {
+		case "c":
+			return "comment";
+		case "r":
+			return "replace";
+		case "d":
+		case "x":
+			return "remove";
+		case "q":
+		case "?":
+			return "question";
+		default:
+			return undefined;
+	}
+}
+
+function isAnnotatePinpointActive(): boolean {
+	return (
+		document.querySelector('[data-annotate-pinpoint="on"]') !== null ||
+		document.querySelector("[data-annotate-target]") !== null
+	);
+}
+
+function toggleAnnotatePinpoint(): boolean {
+	const btn = document.querySelector<HTMLElement>("[data-annotate-pinpoint]");
+	if (btn === null) return false;
+	const wasActive = btn.dataset.annotatePinpoint === "on";
+	const prompt = findComposerPrompt();
+	if (prompt !== null && document.activeElement !== null && (document.activeElement === prompt || prompt.contains(document.activeElement))) {
+		prompt.blur();
+	}
+	if (store.vimState.mode !== "normal") {
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+	}
+	btn.click();
+	if (!wasActive) {
+		requestAnimationFrame(() => {
+			if (document.querySelector("[data-annotate-target]") === null) {
+				document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }));
+			}
+		});
+	}
+	return true;
+}
+
+function openAnnotateReview(): boolean {
+	const btn = document.querySelector<HTMLElement>("[data-annotate-notes]");
+	if (btn === null) return false;
+	if (store.vimState.mode !== "normal") {
+		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", anchor: null });
+	}
+	btn.click();
+	return true;
+}
+
+function triggerPinpointWithKind(kind: AnnotateNoteKind): boolean {
+	if (document.querySelector("[data-annotate-target]") === null) {
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }));
+	}
+	document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	requestAnimationFrame(() => {
+		const editor = document.querySelector<HTMLElement>("[data-annotate-editor]");
+		if (editor === null) return;
+		const item = editor.querySelector<HTMLElement>(`[data-annotate-kind="${kind}"]`);
+		item?.click();
+		const textarea = editor.querySelector<HTMLTextAreaElement>("textarea");
+		textarea?.focus();
+	});
+	return true;
+}
+
+function cycleAnnotateEditorKind(editor: HTMLElement, delta: -1 | 1): boolean {
+	const items = ANNOTATE_NOTE_KINDS.map((kind) =>
+		editor.querySelector<HTMLElement>(`[data-annotate-kind="${kind}"]`),
+	).filter((el): el is HTMLElement => el !== null);
+	if (items.length === 0) return false;
+	const activeIdx = items.findIndex(
+		(el) =>
+			el.getAttribute("aria-checked") === "true" ||
+			el.getAttribute("aria-selected") === "true" ||
+			el.hasAttribute("data-checked") ||
+			el.hasAttribute("data-active") ||
+			el.getAttribute("data-state") === "checked" ||
+			el.getAttribute("data-state") === "on",
+	);
+	const current = activeIdx === -1 ? 0 : activeIdx;
+	const next = (current + delta + items.length) % items.length;
+	const target = items[next];
+	if (target === undefined) return false;
+	target.click();
+	requestAnimationFrame(() => {
+		const textarea = editor.querySelector<HTMLTextAreaElement>("textarea");
+		textarea?.focus();
+	});
+	return true;
 }
 
 function isInsideOverlay(element: Element | null): boolean {
