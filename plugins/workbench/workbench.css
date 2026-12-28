@@ -77,16 +77,23 @@
 	content: attr(data-short-label);
 }
 
-/* Sidebar: hide built-in Places section while Workbench filtered Places section is active */
+/* Sidebar: hide built-in Places section while Workbench Places section is active */
 [data-coding-rail][data-workbench-hide-empty="true"] [data-coding-section="pi.coding.places"] {
 	display: none !important;
 }
 
-/* Sidebar: muted breadcrumb prefix on flattened single-child place chains (e.g. "Work / KES / KMS") */
-[data-coding-row-name][data-chain-prefix]::before {
-	content: attr(data-chain-prefix);
-	color: var(--semantic-color-text-secondary);
-	font-weight: 400;
+/* Sidebar: hide any place item that has no open sessions, is not marked active, and is not currently selected */
+[data-coding-rail]:not([data-workbench-show-all="true"])
+	[data-coding-item-of="place"]:not([data-workbench-active-place="true"]):not(
+		:has(
+			[data-coding-item-of="session"],
+			[data-workbench-active-place="true"],
+			[data-active],
+			[aria-current="page"],
+			[data-coding-pinned-note]
+		)
+	) {
+	display: none !important;
 }
 
 /* Sidebar: compact desktop indentation and row height */

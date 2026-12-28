@@ -1,7 +1,6 @@
 import {
 	bool,
 	defineFacet,
-	type KindName,
 	nullable,
 	type RolePlaceRow,
 	RolePlaces,
@@ -31,10 +30,10 @@ import {
 	type RailModel,
 	type RailRow,
 } from "@earendil-works/pi-roam/v1/web/coding";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { messages } from "./messages.ts";
 import { workbenchPlugin } from "./plugin.ts";
-import { analyzeRailTree, type FlattenedChain } from "./src/rail-tree.ts";
+import { analyzeRailTree } from "./src/rail-tree.ts";
 import { shortFileLabel } from "./src/short-file-label.ts";
 import "./workbench.css";
 
@@ -44,12 +43,12 @@ const BUILTIN_PLACES_PART = "pi.coding.places";
 
 const workbenchWeb = plugin("gefersonhess.workbench");
 
-const HideEmptyPlacesSlot = workbenchWeb.pageSlot<boolean>("hide-empty-places", {
+const HideEmptyPlacesSlot = workbenchWeb.pageSlot<boolean>("hide-empty-places-v2", {
 	initial: true,
 	stored: { version: 1, schema: bool() },
 });
 
-const WorkbenchFoldedSlot = workbenchWeb.pageSlot<boolean | null>("rail-folded", {
+const WorkbenchFoldedSlot = workbenchWeb.pageSlot<boolean | null>("rail-folded-v2", {
 	initial: null,
 	stored: { version: 1, schema: nullable(bool()) },
 });
@@ -180,7 +179,6 @@ function WorkbenchPlacesSection({ root, model }: { readonly root: WorkspaceId; r
 	);
 	const rolePlaces = useHeld(RolePlaces, rolePlacesParams, ROLE_PLACES_LIST);
 	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
-	const flattenedRowCache = useRef(new WeakMap<RailRow, { readonly key: string; readonly row: RailRow }>());
 
 	const onPlaceSelected = useCallback((workspace: string, isSelected: boolean) => {
 		setSelectedIds((prev) => {
@@ -215,87 +213,65 @@ function WorkbenchPlacesSection({ root, model }: { readonly root: WorkspaceId; r
 		[model.sections],
 	);
 
-	const activeFilter = hideEmpty && treeAnalysis !== undefined && BuiltInPlaces !== undefined;
+	const ready = treeAnalysis !== undefined && BuiltInPlaces !== undefined;
 
 	useLayoutEffect(() => {
-		const rails = document.querySelectorAll<HTMLElement>(`[data-coding-rail="${root}"]`);
-		for (const rail of rails) {
-			if (activeFilter) {
-				rail.dataset.workbenchHideEmpty = "true";
-			} else {
-				delete rail.dataset.workbenchHideEmpty;
-			}
+		for (const el of document.querySelectorAll<HTMLElement>("[data-chain-prefix]")) {
+			delete el.dataset.chainPrefix;
 		}
-
-		const applyChainPrefixes = () => {
-			for (const rail of document.querySelectorAll<HTMLElement>(`[data-coding-rail="${root}"]`)) {
-				for (const link of rail.querySelectorAll<HTMLElement>("[data-coding-row]")) {
-					const workspaceId = link.dataset.codingRow;
-					const nameEl = link.querySelector<HTMLElement>("[data-coding-row-name]");
-					if (nameEl === null || workspaceId === undefined) continue;
-					const prefix = activeFilter ? treeAnalysis?.prefixByTail.get(workspaceId) : undefined;
-					if (prefix !== undefined) {
-						if (nameEl.dataset.chainPrefix !== prefix) {
-							nameEl.dataset.chainPrefix = prefix;
-						}
-					} else if (nameEl.dataset.chainPrefix !== undefined) {
-						delete nameEl.dataset.chainPrefix;
+		const syncRailDom = () => {
+			const rails = document.querySelectorAll<HTMLElement>(`[data-coding-rail="${root}"]`);
+			for (const rail of rails) {
+				if (ready) {
+					rail.dataset.workbenchHideEmpty = "true";
+				} else {
+					delete rail.dataset.workbenchHideEmpty;
+				}
+				if (!hideEmpty) {
+					rail.dataset.workbenchShowAll = "true";
+				} else {
+					delete rail.dataset.workbenchShowAll;
+				}
+				for (const item of rail.querySelectorAll<HTMLElement>('[data-coding-item-of="place"]')) {
+					const id = item.dataset.codingItem;
+					if (id !== undefined && treeAnalysis?.activePlaceIds.has(id)) {
+						item.dataset.workbenchActivePlace = "true";
+					} else {
+						delete item.dataset.workbenchActivePlace;
 					}
 				}
 			}
 		};
 
-		applyChainPrefixes();
+		syncRailDom();
 
-		if (!activeFilter) return;
-
+		const rails = document.querySelectorAll<HTMLElement>(`[data-coding-rail="${root}"]`);
 		const observer = new MutationObserver(() => {
-			applyChainPrefixes();
+			syncRailDom();
 		});
 		for (const rail of rails) {
 			observer.observe(rail, { childList: true, subtree: true });
 		}
 		return () => {
 			observer.disconnect();
+			for (const rail of document.querySelectorAll<HTMLElement>(`[data-coding-rail="${root}"]`)) {
+				delete rail.dataset.workbenchHideEmpty;
+				delete rail.dataset.workbenchShowAll;
+			}
 		};
-	}, [activeFilter, root, treeAnalysis]);
+	}, [hideEmpty, ready, root, treeAnalysis]);
 
 	const wrappedModel = useMemo<RailModel>(() => {
-		if (!activeFilter || treeAnalysis === undefined) return model;
-
-		const mapPlaceRow = (row: RailRow, parentPath: readonly WorkspaceId[], chain: FlattenedChain): RailRow => {
-			const cached = flattenedRowCache.current.get(row);
-			if (cached !== undefined && cached.key === chain.key) {
-				return cached.row;
-			}
-			const flattened: RailRow =
-				row.kind === "workspace"
-					? {
-							kind: "workspace",
-							workspace: chain.tail as WorkspaceId,
-							workspaceKind: chain.tailKind as KindName,
-							name: chain.tailName,
-							path: [...parentPath, ...(chain.workspaces as readonly WorkspaceId[])],
-							presence: row.presence,
-							access: undefined,
-						}
-					: row;
-			flattenedRowCache.current.set(row, { key: chain.key, row: flattened });
-			return flattened;
-		};
+		if (!ready || treeAnalysis === undefined) return model;
 
 		return {
 			...model,
 			level: (held: HeldLevel): LevelModel => {
 				const base = model.level(held);
-				const filteredPlaces = base.places.filter(
+				if (!hideEmpty) return base;
+				const places = base.places.filter(
 					(row) => row.kind !== "workspace" || treeAnalysis.activePlaceIds.has(row.workspace),
 				);
-				const places = filteredPlaces.map((row) => {
-					if (row.kind !== "workspace" || row.presence.kind !== "present") return row;
-					const chain = treeAnalysis.flattenedChains.get(row.workspace);
-					return chain === undefined ? row : mapPlaceRow(row, held.path, chain);
-				});
 				return {
 					workspace: base.workspace,
 					sessions: base.sessions,
@@ -320,14 +296,14 @@ function WorkbenchPlacesSection({ root, model }: { readonly root: WorkspaceId; r
 				model.toggle(workspace, open);
 			},
 		};
-	}, [activeFilter, host, model, root, treeAnalysis]);
+	}, [hideEmpty, host, model, ready, root, treeAnalysis]);
 
 	return (
 		<>
 			{placeRows.map((place) => (
 				<PlaceSelectionProbe key={place.workspace} onChange={onPlaceSelected} place={place} state={model.state} />
 			))}
-			{activeFilter && BuiltInPlaces !== undefined ? <BuiltInPlaces model={wrappedModel} root={root} /> : null}
+			{ready && BuiltInPlaces !== undefined ? <BuiltInPlaces model={wrappedModel} root={root} /> : null}
 		</>
 	);
 }

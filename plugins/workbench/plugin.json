@@ -4,12 +4,5 @@
 	"version": "0.1.0",
 	"title": "Workbench",
 	"description": "Wide conversation column, full-width accented user prompts, quiet code fences, compact inline file links and smart sidebar filtering.",
-	"requires": [
-		"pi.chrome",
-		"pi.coding",
-		"pi.commands",
-		"pi.files",
-		"pi.sessions",
-		"pi.transcript"
-	]
+	"requires": ["pi.chrome", "pi.coding", "pi.commands", "pi.files", "pi.sessions", "pi.transcript"]
 }

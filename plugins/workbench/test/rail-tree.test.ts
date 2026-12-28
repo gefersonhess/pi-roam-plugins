@@ -55,14 +55,11 @@ function buildSampleRows(): RailTreeRowInput[] {
 	];
 }
 
-test("analyzeRailTree keeps only places with open sessions and flattens single-child chains", () => {
+test("analyzeRailTree keeps only places with open sessions and preserves normal tree hierarchy", () => {
 	const analysis = analyzeRailTree(ROOT, buildSampleRows());
 
 	// Active places: personal, dotfiles, plugins, work, kes, kms
-	assert.deepEqual(
-		[...analysis.activePlaceIds].sort(),
-		["dotfiles", "kes", "kms", "personal", "plugins", "work"],
-	);
+	assert.deepEqual([...analysis.activePlaceIds].sort(), ["dotfiles", "kes", "kms", "personal", "plugins", "work"]);
 
 	// Empty places are excluded
 	assert.equal(analysis.activePlaceIds.has("marginalia"), false);
@@ -70,32 +67,15 @@ test("analyzeRailTree keeps only places with open sessions and flattens single-c
 	assert.equal(analysis.activePlaceIds.has("cmk"), false);
 	assert.equal(analysis.activePlaceIds.has("sandbox"), false);
 	assert.equal(analysis.activePlaceIds.has("firma"), false);
-
-	// Personal has 2 visible children (dotfiles, plugins), so it does NOT flatten
-	assert.equal(analysis.flattenedChains.has("personal"), false);
-
-	// Work -> KES -> KMS has 1 visible child at each step, so it flattens to KMS
-	const workChain = analysis.flattenedChains.get("work");
-	assert.ok(workChain);
-	assert.equal(workChain.tail, "kms");
-	assert.equal(workChain.tailName, "KMS");
-	assert.equal(workChain.prefix, "Work / KES / ");
-	assert.equal(workChain.fullLabel, "Work / KES / KMS");
-	assert.deepEqual(workChain.workspaces, ["work", "kes", "kms"]);
-	assert.equal(analysis.prefixByTail.get("kms"), "Work / KES / ");
 });
 
-test("analyzeRailTree keeps a selected empty place visible and stops chain flattening at selected place", () => {
+test("analyzeRailTree keeps a selected empty place and its ancestors visible", () => {
 	const analysis = analyzeRailTree(ROOT, buildSampleRows(), {
-		selectedIds: new Set(["kes", "marginalia"]),
+		selectedIds: new Set(["firma", "marginalia"]),
 	});
 
-	// Marginalia is visible because it is selected
+	// Marginalia and Firma (plus ancestor Sandbox) are visible because they are selected
 	assert.equal(analysis.activePlaceIds.has("marginalia"), true);
-
-	// Because KES is directly selected, Work -> KES flattens only to KES (not past KES to KMS)
-	const workChain = analysis.flattenedChains.get("work");
-	assert.ok(workChain);
-	assert.equal(workChain.tail, "kes");
-	assert.equal(workChain.fullLabel, "Work / KES");
+	assert.equal(analysis.activePlaceIds.has("sandbox"), true);
+	assert.equal(analysis.activePlaceIds.has("firma"), true);
 });
