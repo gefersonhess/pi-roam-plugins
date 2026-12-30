@@ -1,6 +1,18 @@
 // The Markdown plugin's contract: a Markdown file on a machine as a person reads and writes it from a place (a session
 // whose File pane shows it). The file is the text: nothing of it is kept in Pi.
-import { bool, lit, method, obj, oneOf, Server, str, TypedPath, union, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	bool,
+	lit,
+	method,
+	obj,
+	oneOf,
+	Server,
+	str,
+	TypedPath,
+	union,
+	WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { markdownPlugin } from "./plugin.ts";
 
@@ -15,6 +27,9 @@ const Stamp = str({ max: 64 });
 
 /** What a link names: the file found (its full path), or none. */
 export const Located = union([obj({ kind: lit("found"), path: str({ max: 4096 }) }), obj({ kind: lit("missing") })]);
+
+/** The notes a link can name: the vault's root (the folder they are named from) and their paths below it, at most 5000. */
+export const Notes = obj({ root: str({ max: 4096 }), notes: arr(str({ max: 4096 }), { max: 5000 }) });
 
 /** What a write answers: written (the new stamp), or refused because the file changed since `base` (its text now). */
 export const Written = union([
@@ -47,5 +62,7 @@ export const MarkdownFile = markdownPlugin.remote("file", {
 		 * vault's root (the nearest folder above with `.obsidian`), else the one note of that name in the vault. Use only.
 		 */
 		locate: method(obj({ link: str({ max: 1000 }) }), Located),
+		/** The vault's notes (its Markdown files), for a link to one: below the vault's root, else this file's folder. */
+		notes: method(obj({}), Notes),
 	},
 });

@@ -299,3 +299,28 @@ textarea.vimrcField {
 	padding-inline-start: var(--semantic-dimension-space-padding-large);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+.preview:focus {
+	outline: none;
+}
+
+.preview :is(h1, h2, h3, h4, h5, h6) {
+	cursor: pointer;
+}
+
+.preview :is(h1, h2, h3, h4, h5, h6)[data-markdown-folded="true"]::after {
+	content: " …";
+	color: var(--semantic-color-text-secondary);
+	font-weight: normal;
+}
+
+.cut {
+	overflow: hidden;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.floating[data-kind="links"] [role="option"] {
+	display: grid;
+}

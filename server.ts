@@ -1,8 +1,17 @@
 // The Markdown plugin on the server: a Markdown file read and written for a person, as far as they reach the machine
 // from the place (`pi.files`' rule: Use anywhere, Read inside the place's folders and read only).
-import { type Admission, allow, constant, defineFacet, deny, invalid, uuidv7 } from "@earendil-works/pi-roam/v1";
+import {
+	type Admission,
+	allow,
+	type Context,
+	constant,
+	defineFacet,
+	deny,
+	invalid,
+	uuidv7,
+} from "@earendil-works/pi-roam/v1";
 import { callerOfPrincipal, Things } from "@earendil-works/pi-roam/v1/server";
-import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
+import { MachineConnections, type MachineHost, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { MarkdownFile, TEXT_MAX } from "./contract.ts";
@@ -42,6 +51,19 @@ export default defineFacet((host, self) => {
 					const { at, real } = await reached(ctx);
 					const text = await textOf(at, real, ctx);
 					return { text, stamp: stampOf(text), writable: access === "use" };
+				},
+				notes: async (_args, ctx) => {
+					if (access !== "use") return { root: "", notes: [] };
+					const { at, real } = await reached(ctx);
+					const root = (await vaultOf(at, parentOf(real), ctx)) ?? parentOf(real);
+					if (at.env.listFiles === undefined) return { root, notes: [] };
+					const listed = await at.env.listFiles(root, { hidden: false, exclude: ["node_modules"] }, ctx);
+					if (!listed.ok) return { root, notes: [] };
+					const notes = listed.value.entries
+						.filter((entry) => entry.kind === "file" && /\.(md|markdown)$/i.test(entry.path))
+						.map((entry) => entry.path)
+						.slice(0, 5000);
+					return { root, notes };
 				},
 				locate: async ({ link }, ctx) => {
 					if (access !== "use") return MISSING;
@@ -114,6 +136,15 @@ export default defineFacet((host, self) => {
 		},
 	);
 });
+
+/** The vault `folder` is in: the nearest folder at or above it holding `.obsidian`, if any. */
+async function vaultOf(at: MachineHost, folder: string, ctx: Context): Promise<string | undefined> {
+	for (let dir: string | undefined = folder; dir !== undefined; dir = dir === "/" ? undefined : parentOf(dir)) {
+		const info = await at.env.fileInfo(`${dir === "/" ? "" : dir}/.obsidian`, ctx);
+		if (info.ok && info.value.kind === "directory") return dir;
+	}
+	return undefined;
+}
 
 /** No file found for a link. */
 const MISSING = { kind: "missing" } as const;

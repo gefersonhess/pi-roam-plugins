@@ -2,24 +2,45 @@
 // person stops typing, and the file read again while nothing is unsaved, so a change made outside it (Neovim, an agent,
 // git, sync) shows. A save that finds the file changed merges the two by lines (`merge.ts`) and saves the result.
 // Without Use on the machine, or where the address doesn't say which machine shows the file, it is read only.
-import { codeFolding, foldAll, toggleFold, unfoldAll } from "@codemirror/language";
+
+import { codeFolding, foldAll, foldEffect, toggleFold, unfoldAll, unfoldEffect } from "@codemirror/language";
 import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
-import { SearchIcon, useAction, useHeld, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	navigate,
+	SearchIcon,
+	type Target,
+	useAction,
+	useHeld,
+	useLinks,
+	useMessages,
+	useRegistry,
+} from "@earendil-works/pi-roam/v1/web";
 import { FilePane, type FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
 import { CommandMenu, commandsAt, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { getCM, Vim, vim } from "@replit/codemirror-vim";
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	type KeyboardEvent as KeyPress,
+	useDeferredValue,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { EditorAction, Resolved } from "./actions.ts";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
 import { type FieldView, FieldViews } from "./field-views.tsx";
 import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
+import { foldedHeadings, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
 import { Insertions } from "./insertions.tsx";
+import { LinkPicker } from "./link-picker.tsx";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
 import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
@@ -76,6 +97,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const optionsNow = useRef(options);
 	const menu = useRegistry(CommandMenu);
 	const side = useSessionSide();
+	const links = useLinks();
 	const outlineBox = useRef<HTMLSpanElement>(null);
 	// Where the file is, once, read off its download address: `undefined` while asked, `null` where it can't be told.
 	const [where, setWhere] = useState<Where | null | undefined>(undefined);
@@ -102,6 +124,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const preview = useRef<HTMLElement>(null);
 	const [source, setSource] = useState("");
 	const [fieldView, setFieldView] = useState<FieldView>("write");
+	const [folded, setFolded] = useState<readonly number[]>(NONE_FOLDED);
+	const [notes, setNotes] = useState<readonly string[] | undefined>(undefined);
 	const [finding, setFinding] = useState<Finding | null>(null);
 
 	// The first read: through the file object (read only) where it can't be written from here, else through ours.
@@ -260,6 +284,13 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 								read: (each) => (box.current === null ? undefined : shownIn(each, box.current)),
 								write: (next) => setShown(next),
 							});
+						const refolded = update.transactions.some((each) =>
+							each.effects.some((effect) => effect.is(foldEffect) || effect.is(unfoldEffect)),
+						);
+						if (refolded || update.docChanged) {
+							const now = foldedHeadings(update.state, headingsOf(update.state.doc.toString()));
+							setFolded((was) => (was.join() === now.join() ? was : now));
+						}
 						if (!update.docChanged) return;
 						setSource(update.state.doc.toString());
 						if (update.transactions.every((each) => each.annotation(FromFile) === true)) return;
@@ -378,7 +409,12 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			return;
 		}
 		if (/^[a-z][a-z0-9+.-]*:/i.test(link)) {
-			window.open(link, "_blank", "noopener");
+			// A link to this Pi (a session, a place, a thing) opens here; any other in a new tab.
+			const url = new URL(link);
+			const target = url.origin === window.location.origin ? targetOf(url.pathname) : undefined;
+			if (target !== undefined) links.open(target);
+			else if (url.origin === window.location.origin) navigate(`${url.pathname}${url.search}`);
+			else window.open(link, "_blank", "noopener");
 			return;
 		}
 		if (held === undefined || !where) return;
@@ -401,6 +437,17 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		[],
 	);
 
+	// The vault's notes, read once the first time `[[` asks for them.
+	const wantsNotes = shown?.help.kind === "links";
+	useEffect(() => {
+		if (!wantsNotes || notes !== undefined || held === undefined) return;
+		void action
+			.overlap((ctx) => held.plain.notes({}, ctx))
+			.then((read) => {
+				setNotes(read.kind === "done" ? read.value.notes : []);
+			});
+	}, [wantsNotes, notes, held, action]);
+
 	// The preview, the outline and moving sections: over the text as typed, a step behind while typing goes on.
 	const shownText = useDeferredValue(source);
 	const headings = useMemo(() => headingsOf(shownText), [shownText]);
@@ -408,6 +455,58 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const look = (to: FieldView) => {
 		setFieldView(to);
 		if (to === "read") setFinding(null);
+	};
+	// The focus follows the view: the preview in Read (so its keys stay here, not the page's), else the text.
+	const shownView = useRef(fieldView);
+	useEffect(() => {
+		if (shownView.current === fieldView) return;
+		shownView.current = fieldView;
+		requestAnimationFrame(() => (fieldView === "read" ? preview.current?.focus() : made?.focus()));
+	}, [fieldView, made]);
+	// The preview says it is a text field (read only): the page's keys, and the Vim plugin's, then leave its own alone.
+	useLayoutEffect(() => {
+		preview.current?.setAttribute("role", "textbox");
+		preview.current?.setAttribute("aria-readonly", "true");
+		preview.current?.setAttribute("aria-multiline", "true");
+	}, []);
+	// The preview shows the editor's folds, after each drawing of it.
+	useLayoutEffect(() => {
+		if (preview.current !== null && fieldView !== "write") foldPreview(preview.current, folded);
+	});
+	// A heading pressed in the preview folds or unfolds its section, in both.
+	const foldFromPreview = (target: EventTarget) => {
+		if (!(target instanceof Element) || preview.current === null || made === undefined) return;
+		const heading = target.closest("h1, h2, h3, h4, h5, h6");
+		const index = heading === null ? -1 : previewHeadings(preview.current).indexOf(heading as HTMLElement);
+		const named = headingsOf(made.state.doc.toString())[index];
+		if (named !== undefined) toggleHeading(made, named);
+	};
+	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i, Esc or the leader's cP
+	// and cp go back to the text.
+	const pending = useRef("");
+	const readKeys = (event: KeyPress<HTMLElement>) => {
+		const scroller = scrollerOf(event.currentTarget);
+		const by = (top: number) => scroller.scrollBy({ top, behavior: "auto" });
+		const half = scroller.clientHeight / 2;
+		const key = `${event.ctrlKey ? "C-" : ""}${event.key === " " ? "Space" : event.key}`;
+		const sequence = pending.current + key;
+		pending.current = "";
+		const handled = (() => {
+			if (key === "j" || key === "ArrowDown") by(48);
+			else if (key === "k" || key === "ArrowUp") by(-48);
+			else if (key === "C-d" || key === "PageDown") by(half);
+			else if (key === "C-u" || key === "PageUp") by(-half);
+			else if (key === "G" || key === "End") scroller.scrollTo({ top: scroller.scrollHeight });
+			else if (sequence === "gg" || key === "Home") scroller.scrollTo({ top: 0 });
+			else if (key === "i" || key === "Escape" || /^Spacec[pP]$/.test(sequence)) look("write");
+			else if (key === "g" || key === "Space" || sequence === "Spacec") pending.current = sequence;
+			else return false;
+			return true;
+		})();
+		if (handled) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
 	};
 	const go = ({ at, start }: Heading) => {
 		if (fieldView === "read") {
@@ -485,6 +584,26 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						>
 							<span style={{ flexBasis: shown.left }} />
 							<div>
+								{shown.help.kind === "links" && where && (
+									<LinkPicker
+										notes={notes}
+										onChoose={(link) => {
+											const { from } = shown.help as { readonly from: number };
+											const { head } = made.state.selection.main;
+											const end = made.state.sliceDoc(head, head + 2) === "]]" ? head + 2 : head;
+											setShown(undefined);
+											made.dispatch({
+												changes: { from, to: end, insert: link },
+												selection: { anchor: from + link.length },
+												userEvent: "input",
+											});
+										}}
+										onClose={() => setShown(undefined)}
+										view={made}
+										words={shown.help.words}
+										workspace={where.workspace}
+									/>
+								)}
 								{shown.help.kind === "insertions" && (
 									<Insertions
 										from={shown.help.from}
@@ -503,12 +622,46 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						</div>
 					)}
 				</div>
-				<article aria-label={t("preview")} className={styles.preview} hidden={fieldView === "write"} ref={preview}>
+				<article
+					aria-label={t("preview")}
+					className={styles.preview}
+					hidden={fieldView === "write"}
+					onClick={(event) => foldFromPreview(event.target)}
+					onKeyDown={readKeys}
+					ref={preview}
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: in Read the preview holds the focus, and its keys
+					tabIndex={0}
+				>
 					<Markdown text={read} />
 				</article>
 			</div>
 		</div>
 	);
+}
+
+/**
+ * The place or thing an arrival address of this Pi names (`/at/w/<workspace>`, `/at/w/<workspace>/t/<thing>`: what
+ * `useLinks().href` gives the picker's links), opened as the page's own links open; `undefined` for another address.
+ */
+function targetOf(path: string): Target | undefined {
+	const [at, w, workspace, kind, id] = path.split("/").filter((each) => each !== "");
+	if (at !== "at" || w !== "w" || workspace === undefined) return undefined;
+	if (kind === undefined) return { kind: "workspace", workspace: workspace as WorkspaceId };
+	if (kind === "t" && id !== undefined)
+		return { kind: "thing", workspace: workspace as WorkspaceId, thing: id as ThingId };
+	return undefined;
+}
+
+/** No heading folded. */
+const NONE_FOLDED: readonly number[] = [];
+
+/** The element that scrolls `element`: the nearest one above it that scrolls, else the page. */
+function scrollerOf(element: HTMLElement): HTMLElement {
+	for (let at = element.parentElement; at !== null; at = at.parentElement) {
+		const { overflowY } = getComputedStyle(at);
+		if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
+	}
+	return document.scrollingElement as HTMLElement;
 }
 
 /** What `useHeld` reads of a file: no state member. */
@@ -610,6 +763,9 @@ function shadowOf(element: HTMLElement): ShadowRoot {
 	return shadow;
 }
 
+/** What is typed after `[[`, up to the caret. */
+const LINKED = /\[\[([^[\]\n]*)$/;
+
 /** What `/` on a line of its own typed so far. */
 const INSERTED = /^\/([\p{L}\p{N} ]*)$/u;
 
@@ -619,6 +775,7 @@ const MENU_ROOM = 320;
 
 /** What helps where the caret is: the `/` menu, a table's toolbar, or the selected words'. `at`: where it shows. */
 type Help = { readonly at: number } & (
+	| { readonly kind: "links"; readonly from: number; readonly words: string }
 	| { readonly kind: "insertions"; readonly from: number; readonly words: string }
 	| { readonly kind: "table"; readonly here: TableHere }
 	| { readonly kind: "words" }
@@ -634,6 +791,11 @@ function helpIn(state: EditorState): Help | undefined {
 	if (empty) {
 		const line = state.doc.lineAt(head);
 		const before = state.sliceDoc(line.from, head);
+		const linked = LINKED.exec(before);
+		if (linked !== null && !isInCode(selectedIn(state))) {
+			const start = line.from + linked.index;
+			return { kind: "links", at: start, from: start, words: linked[1] ?? "" };
+		}
 		const inserted = head === line.to ? INSERTED.exec(before) : null;
 		if (inserted !== null && !isInCode(selectedIn(state)))
 			return { kind: "insertions", at: line.from, from: line.from, words: inserted[1] ?? "" };
