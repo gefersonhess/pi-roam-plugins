@@ -1,6 +1,32 @@
 # Markdown
 
-Opens Markdown files from a machine in an editor that saves as you type, keeps the text exactly as written, and merges changes made outside it (Neovim, agents, git, sync).
+`gefersonhess.markdown`: a Markdown editor for Pi Roam. It opens `.md` files from a machine in the File pane, saves
+them as you type, and keeps the text exactly as written, so Neovim, Obsidian, git and agents keep working on the same
+files.
+
+## What it does
+
+- **The file is the text.** Saves about a second after you stop typing (through a file beside it, renamed onto it).
+  The server watches the file: a change made elsewhere shows at once, and one made while you type is merged by lines.
+- **Write, Both and Read.** The Markdown as it takes shape, the preview beside it, or the preview alone. The preview
+  draws formulas, diagrams, GitHub's HTML tags (`<details>`) and ```` ```jira ```` blocks as Jira shows them, with
+  Copy for Jira.
+- **Typing help** (from Marginalia): `/` on an empty line inserts tables, lists, diagrams and more; toolbars for
+  selected words and tables; Tab between cells; Cmd+B, I, K.
+- **Frontmatter as properties**, a table in the text and above the preview; the YAML shows while the cursor is in it.
+- **Outline** (moves sections), **find and replace** (Cmd+F), **fold on open**, folds shared with the preview.
+- **Links.** `[[` picks a note of the vault, or a session, place or thing of Pi (`/at/w/<id>`, no host). `gd` follows
+  the link under the cursor: notes as Obsidian finds them, Pi links here, web addresses in a new tab.
+- **Vim mode** (`@replit/codemirror-vim`) with a vimrc in Your settings → Vim settings, read as Obsidian's Vimrc
+  Support reads one: `let mapleader`, `set number`, `relativenumber`, `cursorline`, `scrolloff`, `clipboard`, the map
+  commands, `unmap`, and `exmap <name> obcommand|editor|pi <id>`. Obsidian commands run Pi Roam's where it has one.
+- Works with `gefersonhess.vim`: the editor keeps its keys (`data-keys-own`), but Ctrl+Space, the Vim plugin's Leader
+  that works everywhere.
+
+## Settings
+
+Your settings → Preferences → Markdown editor: **Vim mode**, **Fold on open**. Your settings → **Vim settings**: the
+vimrc.
 
 ## Develop
 
@@ -9,8 +35,4 @@ npm install --ignore-scripts
 npm run format
 npm run check
 npm test
-npm run test:page
 ```
-
-`npm run test:page` runs the view in a page of a real browser: it needs Chrome or Chromium (`CHROMIUM_BIN` names one it
-doesn't find by itself).
