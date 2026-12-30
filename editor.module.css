@@ -324,3 +324,81 @@ textarea.vimrcField {
 .floating[data-kind="links"] [role="option"] {
 	display: grid;
 }
+
+.properties {
+	display: grid;
+	grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+	column-gap: var(--semantic-dimension-space-gap-large, 16px);
+	margin-block-end: var(--semantic-dimension-space-gap-large, 16px);
+	padding-block: 6px;
+	border-block-end: 1px solid var(--semantic-color-border-edge);
+	font-family: var(--semantic-font-family-ui);
+	font-size: 0.85em;
+	line-height: 1.5;
+}
+
+.property {
+	display: contents;
+}
+
+.property > * {
+	padding-block: 2px;
+}
+
+.propertyKey {
+	overflow: hidden;
+	max-inline-size: 12rem;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.propertyValue {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-block-size: 1.5em;
+	color: var(--semantic-color-text-primary);
+	overflow-wrap: anywhere;
+}
+
+.chip {
+	padding-inline: 8px;
+	border-radius: 999px;
+	background-color: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-primary);
+	white-space: nowrap;
+}
+
+.chip[data-tone="positive"] {
+	background-color: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+}
+
+.chip[data-tone="negative"] {
+	background-color: var(--semantic-color-background-fill-secondary-negative);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+}
+
+.chip[data-tone="warning"] {
+	background-color: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.chip[data-tone="information"] {
+	background-color: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+.chip[data-tone="quiet"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+.frontmatter {
+	margin-block: 0 var(--semantic-dimension-space-gap-large, 16px);
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--semantic-typography-code-primary-font-family);
+	font-size: 0.85em;
+	white-space: pre-wrap;
+}
