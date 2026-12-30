@@ -15,6 +15,7 @@ import { MachineConnections, type MachineHost, reachMachine } from "@earendil-wo
 import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { MarkdownFile, TEXT_MAX } from "./contract.ts";
+import { followStamp } from "./file-watch.ts";
 import { VimMode, VimRc } from "./preferences.ts";
 import { stampOf } from "./stamp.ts";
 
@@ -47,6 +48,20 @@ export default defineFacet((host, self) => {
 				return text.value;
 			};
 			return {
+				// Reached anew at each read: for Read, a file that left the place's folders reads as unread.
+				stamp: own.follow((observer, ctx) =>
+					followStamp(
+						{
+							reach: async (context) => {
+								const { at, real } = await reached(context);
+								return { env: at.env, at, real };
+							},
+							stampOf: async ({ at, real }, context) => stampOf(await textOf(at, real, context)),
+						},
+						observer,
+						ctx,
+					),
+				),
 				read: async (_args, ctx) => {
 					const { at, real } = await reached(ctx);
 					const text = await textOf(at, real, ctx);

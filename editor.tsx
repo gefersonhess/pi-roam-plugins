@@ -1,6 +1,6 @@
 // The Markdown editor in the File pane: the file's text in CodeMirror, saved to the file about a second after the
-// person stops typing, and the file read again while nothing is unsaved, so a change made outside it (Neovim, an agent,
-// git, sync) shows. A save that finds the file changed merges the two by lines (`merge.ts`) and saves the result.
+// person stops typing, and the file read again when its machine says it changed while nothing is unsaved, so a change
+// made outside it (Neovim, an agent, git, sync) shows at once. A save that finds the file changed merges the two by lines (`merge.ts`) and saves the result.
 // Without Use on the machine, or where the address doesn't say which machine shows the file, it is read only.
 
 import { codeFolding, foldAll, foldEffect, toggleFold, unfoldAll, unfoldEffect } from "@codemirror/language";
@@ -58,8 +58,11 @@ import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 /** How long the text stays unchanged before it is saved, in milliseconds. */
 const SAVE_AFTER = 800;
 
-/** How often the file is read again while nothing is unsaved, in milliseconds. */
-const READ_EVERY = 2000;
+/**
+ * How often the file is read again while nothing is unsaved, in milliseconds: only in case its machine's watch of it
+ * isn't there or failed (the followed stamp says a change at once).
+ */
+const READ_EVERY = 30_000;
 
 /** How far below the top of the pane a heading stops, so that the bar there doesn't cover it. */
 const BELOW_BAR = 90;
@@ -109,7 +112,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				setWhere(url.kind === "done" ? (whereIn(url.value, file.path) ?? null) : null);
 			});
 	}, [own, file]);
-	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, NO_READ);
+	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, STAMP_READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
 	const [status, setStatus] = useState<Status>({ kind: "saved" });
@@ -122,6 +125,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const base = useRef<Base | undefined>(undefined);
 	const busy = useRef(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// A change of the file was told while a read or a save was under way: look again once it is done.
+	const rereadAgain = useRef(false);
 	const preview = useRef<HTMLElement>(null);
 	const [source, setSource] = useState("");
 	const [fieldView, setFieldView] = useState<FieldView>("write");
@@ -178,6 +183,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			.overlap((ctx) => held.plain.write({ text: now, base: from.stamp }, ctx))
 			.then((wrote) => {
 				busy.current = false;
+				// A change told while it saved: looked at once the base is the saved text's (after this callback).
+				if (rereadAgain.current) queueMicrotask(() => reread.current());
 				if (wrote.kind !== "done") {
 					setStatus({ kind: "failed", error: wrote.error });
 					schedule(RETRY_AFTER);
@@ -204,31 +211,55 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		timer.current = setTimeout(() => save.current(), after);
 	};
 
-	// While nothing is unsaved, the file read again: a change made outside shows.
+	// While nothing is unsaved, the file read again: a change made outside shows. Unsaved edits are left to the save,
+	// which merges.
 	const reread = useRef<() => void>(() => {});
 	reread.current = () => {
 		const editor = view.current;
 		const from = base.current;
-		if (editor === undefined || from === undefined || held === undefined || busy.current) return;
-		if (document.visibilityState !== "visible") return;
+		if (editor === undefined || from === undefined || held === undefined) return;
+		if (busy.current) {
+			// A read or a save under way: once it is done, look again (a save's own stamp makes that a no-op).
+			rereadAgain.current = true;
+			return;
+		}
+		rereadAgain.current = false;
 		if (editor.state.doc.toString() !== from.text) return;
 		busy.current = true;
 		void action
 			.overlap((ctx) => held.plain.read({}, ctx))
 			.then((read) => {
 				busy.current = false;
-				if (read.kind !== "done" || read.value.stamp === base.current?.stamp) return;
-				const unsaved = editor.state.doc.toString() !== base.current?.text;
-				base.current = { text: read.value.text, stamp: read.value.stamp };
-				// Typed while it was read: the next save merges.
-				if (unsaved) return;
-				replaceText(editor, read.value.text);
-				setStatus({ kind: "outside" });
+				if (read.kind === "done" && read.value.stamp !== base.current?.stamp) {
+					// Typed while it was read: the base stays, so the next save finds the change and merges.
+					if (editor.state.doc.toString() === base.current?.text) {
+						base.current = { text: read.value.text, stamp: read.value.stamp };
+						replaceText(editor, read.value.text);
+						setStatus({ kind: "outside" });
+					}
+				}
+				if (rereadAgain.current) reread.current();
 			});
 	};
+	// The file's stamp as its machine sees it: a new one (not the one read or saved last) reads the file again.
+	const stampNow = held?.data.stamp;
 	useEffect(() => {
-		const every = setInterval(() => reread.current(), READ_EVERY);
-		return () => clearInterval(every);
+		if (made === undefined || stampNow === undefined || stampNow === "" || stampNow === base.current?.stamp) return;
+		reread.current();
+	}, [stampNow, made]);
+	// In case the watch isn't there: read again now and then, and when the page shows again.
+	useEffect(() => {
+		const every = setInterval(() => {
+			if (document.visibilityState === "visible") reread.current();
+		}, READ_EVERY);
+		const shown = () => {
+			if (document.visibilityState === "visible") reread.current();
+		};
+		document.addEventListener("visibilitychange", shown);
+		return () => {
+			clearInterval(every);
+			document.removeEventListener("visibilitychange", shown);
+		};
 	}, []);
 
 	// The editor, once the text is read: CodeMirror in a shadow root (the page's CSP refuses the `<style>` it would add
@@ -692,8 +723,8 @@ function scrollerOf(element: HTMLElement): HTMLElement {
 	return document.scrollingElement as HTMLElement;
 }
 
-/** What `useHeld` reads of a file: no state member. */
-const NO_READ = [] as const;
+/** What `useHeld` reads of a file: its stamp, followed. */
+const STAMP_READ = ["stamp"] as const;
 
 /** Whether the editor may change the text. */
 const WRITABLE = new Compartment();
