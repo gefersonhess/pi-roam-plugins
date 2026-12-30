@@ -99,6 +99,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const side = useSessionSide();
 	const links = useLinks();
 	const outlineBox = useRef<HTMLSpanElement>(null);
+	const root = useRef<HTMLDivElement>(null);
 	// Where the file is, once, read off its download address: `undefined` while asked, `null` where it can't be told.
 	const [where, setWhere] = useState<Where | null | undefined>(undefined);
 	useEffect(() => {
@@ -467,6 +468,27 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		shownView.current = fieldView;
 		requestAnimationFrame(() => (fieldView === "read" ? preview.current?.focus() : made?.focus()));
 	}, [fieldView, made]);
+	// Focus given to the pane around the editor (a pane move, Ctrl+Space h/l, a press on its empty space) goes on into
+	// the text, or the preview in Read: a key pressed next is the editor's, not the page's.
+	useEffect(() => {
+		const into = (event: FocusEvent) => {
+			const at = event.target;
+			const own = root.current;
+			if (!(at instanceof HTMLElement) || own === null || own.contains(at) || !at.contains(own)) return;
+			if (!at.matches("[data-pane-body]")) return;
+			// After the focus move that gave it: whoever moved it sees it land, then it goes on.
+			queueMicrotask(() => {
+				if (document.activeElement !== at) return;
+				if (fieldViewNow.current === "read") preview.current?.focus({ preventScroll: true });
+				else view.current?.focus();
+			});
+		};
+		document.addEventListener("focusin", into);
+		return () => document.removeEventListener("focusin", into);
+	}, []);
+	const fieldViewNow = useRef(fieldView);
+	fieldViewNow.current = fieldView;
+
 	// The preview says it is a text field (read only): the page's keys, and the Vim plugin's, then leave its own alone.
 	useLayoutEffect(() => {
 		preview.current?.setAttribute("role", "textbox");
@@ -557,7 +579,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	return (
 		// `data-keys-own`: page plugins that take keys (the Vim plugin) leave every key here to the editor, but their
 		// Leader chord that works everywhere (Ctrl+Space).
-		<div className={styles.editor} data-keys-own="" data-markdown-editor="">
+		<div className={styles.editor} data-keys-own="" data-markdown-editor="" ref={root}>
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
 				<span className={styles.outline} ref={outlineBox}>
