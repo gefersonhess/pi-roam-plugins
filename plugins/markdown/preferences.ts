@@ -29,3 +29,13 @@ export const FoldOnOpen = markdownPlugin.preference<FoldLevel>("fold-on-open", {
 	schema: oneOf("off", "2", "3"),
 	default: "off",
 });
+
+/** Whether the editor underlines filler words, the passive, words said twice and clichés (`prose.ts`). */
+export type ProseMode = "off" | "on";
+
+/** The person's prose checks, for all of their pages. Off until they turn them on. */
+export const ProseChecks = markdownPlugin.preference<ProseMode>("prose-checks", {
+	version: 1,
+	schema: oneOf("off", "on"),
+	default: "off",
+});

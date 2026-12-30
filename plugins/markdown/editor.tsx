@@ -50,10 +50,11 @@ import { messages } from "./messages.ts";
 import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
-import { FoldOnOpen, type KeyMode, VimMode, VimRc } from "./preferences.ts";
+import { FoldOnOpen, type KeyMode, ProseChecks, type ProseMode, VimMode, VimRc } from "./preferences.ts";
 import { frontmatterOf } from "./properties.ts";
 import { PropertiesTable } from "./properties-table.tsx";
 import { PROPERTIES } from "./properties-view.ts";
+import { type ProseTitles, proseChecks } from "./prose-view.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
@@ -103,6 +104,20 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [foldLevel] = usePreference(FoldOnOpen);
 	const foldLevelNow = useRef(foldLevel);
 	foldLevelNow.current = foldLevel;
+	const [proseMode] = usePreference(ProseChecks);
+	// The marks' hover titles, made again only when their words change (a new one would draw the marks again).
+	const [filler, passive, doubled, cliche] = [
+		t("proseFiller"),
+		t("prosePassive"),
+		t("proseDoubled"),
+		t("proseCliche"),
+	];
+	const proseTitles = useMemo<ProseTitles>(
+		() => ({ filler, passive, doubled, cliche }),
+		[filler, passive, doubled, cliche],
+	);
+	// Set once the editor is made (below), and at each change.
+	const proseNow = useRef<Extension>([]);
 	// The vimrc goes to Vim's tables (the page's, shared by every editor) once per text, while Vim mode is on.
 	const vimrc = useMemo(() => (keyMode === "vim" ? applyVimrc(vimrcText) : undefined), [keyMode, vimrcText]);
 	const options = vimrc?.options ?? NO_OPTIONS;
@@ -322,6 +337,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					),
 					WRITING,
 					MATH,
+					PROSE.of(proseNow.current),
 					PROPERTIES,
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
@@ -371,6 +387,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		optionsNow.current = options;
 		made?.dispatch({ effects: OPTIONS.reconfigure(optionsExtension(options)) });
 	}, [made, options]);
+	// The prose checks too, turned on and off live.
+	useEffect(() => {
+		proseNow.current = proseFor(proseMode, proseTitles);
+		made?.dispatch({ effects: PROSE.reconfigure(proseNow.current) });
+	}, [made, proseMode, proseTitles]);
 
 	// What an ex command of the vimrc runs in this editor: an action of its own, or Pi Roam's command.
 	const runner = useRef<(resolved: Resolved) => void>(() => {});
@@ -763,6 +784,13 @@ const STAYS: ReadonlySet<EditorAction> = new Set([
 
 /** The vimrc's options: line numbers, the caret's line, the room kept around the caret. */
 const OPTIONS = new Compartment();
+
+/** The prose checks, while the person has them on. */
+const PROSE = new Compartment();
+
+function proseFor(mode: ProseMode, titles: ProseTitles): Extension {
+	return mode === "on" ? proseChecks(titles) : [];
+}
 
 /** Folding by headings and blocks (Markdown's own folds), for Vim's `za`, `zM` and `zR` and the vimrc's fold actions. */
 const FOLDING: Extension = [

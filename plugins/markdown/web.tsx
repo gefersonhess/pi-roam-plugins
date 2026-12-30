@@ -8,7 +8,8 @@ import { MarkdownEditor } from "./editor.tsx";
 import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
 import { markdownPlugin } from "./plugin.ts";
-import { FoldOnOpen, VimMode } from "./preferences.ts";
+import { FoldOnOpen, ProseChecks, VimMode } from "./preferences.ts";
+import { ProsePicker } from "./prose-picker.tsx";
 import { VimPicker } from "./vim-picker.tsx";
 import { VimrcSection } from "./vimrc-section.tsx";
 
@@ -33,6 +34,13 @@ export default defineFacet((_host, self) => {
 		group: messages.message("editorGroup"),
 		description: messages.message("foldHint"),
 		component: FoldPicker,
+	});
+	preferenceView(self, {
+		preference: ProseChecks,
+		title: messages.message("proseTitle"),
+		group: messages.message("editorGroup"),
+		description: messages.message("proseHint"),
+		component: ProsePicker,
 	});
 	preferenceSection(self, {
 		name: "markdown-vim",
