@@ -4,15 +4,20 @@
 // Without Use on the machine, or where the address doesn't say which machine shows the file, it is read only.
 import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { Text } from "@earendil-works/elanor-react";
-import { useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Markdown } from "@earendil-works/elanor-markdown/react";
+import { IconButton, Text } from "@earendil-works/elanor-react";
+import { SearchIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
+import { type FieldView, FieldViews } from "./field-views.tsx";
+import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
 import { Insertions } from "./insertions.tsx";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
+import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
+import { OutlineMenu } from "./outline-menu.tsx";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
@@ -24,6 +29,9 @@ const SAVE_AFTER = 800;
 
 /** How often the file is read again while nothing is unsaved, in milliseconds. */
 const READ_EVERY = 2000;
+
+/** How far below the top of the pane a heading stops, so that the bar there doesn't cover it. */
+const BELOW_BAR = 90;
 
 /** How long after a failed save it is tried again, in milliseconds. */
 const RETRY_AFTER = 4000;
@@ -63,6 +71,10 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const base = useRef<Base | undefined>(undefined);
 	const busy = useRef(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const preview = useRef<HTMLElement>(null);
+	const [source, setSource] = useState("");
+	const [fieldView, setFieldView] = useState<FieldView>("write");
+	const [finding, setFinding] = useState<Finding | null>(null);
 
 	// The first read: through the file object (read only) where it can't be written from here, else through ours.
 	const unreachable = where === undefined || hold.kind === "unavailable" || hold.kind === "failed";
@@ -198,6 +210,14 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 									return true;
 								},
 							},
+							{
+								key: "Mod-f",
+								preventDefault: true,
+								run: (each) => {
+									setFinding(findingIn(each));
+									return true;
+								},
+							},
 						]),
 					),
 					WRITING,
@@ -209,6 +229,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 								write: (next) => setShown(next),
 							});
 						if (!update.docChanged) return;
+						setSource(update.state.doc.toString());
 						if (update.transactions.every((each) => each.annotation(FromFile) === true)) return;
 						setStatus({ kind: "unsaved" });
 						schedule(SAVE_AFTER);
@@ -218,6 +239,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		});
 		view.current = editor;
 		setMade(editor);
+		setSource(text.text);
 		onStatus({ kind: "shown" });
 		return () => {
 			view.current = undefined;
@@ -235,6 +257,34 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		},
 		[],
 	);
+
+	// The preview, the outline and moving sections: over the text as typed, a step behind while typing goes on.
+	const shownText = useDeferredValue(source);
+	const headings = useMemo(() => headingsOf(shownText), [shownText]);
+	const read = useMemo(() => withoutFrontmatter(shownText), [shownText]);
+	const look = (to: FieldView) => {
+		setFieldView(to);
+		if (to === "read") setFinding(null);
+	};
+	const go = ({ at, start }: Heading) => {
+		if (fieldView === "read") {
+			preview.current?.querySelectorAll("h1, h2, h3, h4, h5, h6")[start]?.scrollIntoView();
+			return;
+		}
+		made?.focus();
+		made?.dispatch({
+			selection: { anchor: at },
+			effects: EditorView.scrollIntoView(at, { y: "start", yMargin: BELOW_BAR }),
+		});
+	};
+	const move = (index: number, by: -1 | 1) => {
+		const edit =
+			made === undefined || made.state.readOnly ? undefined : sectionMoved(made.state.doc.toString(), index, by);
+		if (made === undefined || edit === undefined) return undefined;
+		apply(made, edit);
+		return edit.select[0];
+	};
+	const writable = text?.writable === true;
 
 	// What the bar says for the status.
 	const say = (status: Status): string => {
@@ -260,38 +310,55 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		<div className={styles.editor} data-markdown-editor="">
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
-			</div>
-			<div className={styles.box} ref={box}>
-				<div className={styles.text} ref={parent} />
-				{made !== undefined && shown !== undefined && (
-					// biome-ignore lint/a11y/noStaticElementInteractions: a press here must leave the focus in the text
-					<div
-						className={styles.floating}
-						data-above={shown.isAbove || undefined}
-						data-kind={shown.help.kind}
-						onMouseDown={(event) => event.preventDefault()}
-						role="presentation"
-						style={{ insetBlockStart: shown.top }}
+				<OutlineMenu headings={headings} onGo={go} {...(writable && { onMove: move })} />
+				{fieldView !== "read" && made !== undefined && (
+					<IconButton
+						aria-label={t("findAndReplace")}
+						onClick={() => setFinding(findingIn(made))}
+						title={t("findAndReplace")}
 					>
-						<span style={{ flexBasis: shown.left }} />
-						<div>
-							{shown.help.kind === "insertions" && (
-								<Insertions
-									from={shown.help.from}
-									onChoose={(edit: Edit) => {
-										setShown(undefined);
-										apply(made, edit);
-									}}
-									onClose={() => setShown(undefined)}
-									view={made}
-									words={shown.help.words}
-								/>
-							)}
-							{shown.help.kind === "table" && <TableBar here={shown.help.here} view={made} />}
-							{shown.help.kind === "words" && <WordsBar view={made} />}
-						</div>
-					</div>
+						<SearchIcon />
+					</IconButton>
 				)}
+				<FieldViews onChange={look} value={fieldView} />
+				{finding !== null && <FindBar finding={finding} onClose={() => setFinding(null)} />}
+			</div>
+			<div className={styles.panes} data-view={fieldView}>
+				<div className={styles.box} hidden={fieldView === "read"} ref={box}>
+					<div className={styles.text} ref={parent} />
+					{made !== undefined && shown !== undefined && (
+						// biome-ignore lint/a11y/noStaticElementInteractions: a press here must leave the focus in the text
+						<div
+							className={styles.floating}
+							data-above={shown.isAbove || undefined}
+							data-kind={shown.help.kind}
+							onMouseDown={(event) => event.preventDefault()}
+							role="presentation"
+							style={{ insetBlockStart: shown.top }}
+						>
+							<span style={{ flexBasis: shown.left }} />
+							<div>
+								{shown.help.kind === "insertions" && (
+									<Insertions
+										from={shown.help.from}
+										onChoose={(edit: Edit) => {
+											setShown(undefined);
+											apply(made, edit);
+										}}
+										onClose={() => setShown(undefined)}
+										view={made}
+										words={shown.help.words}
+									/>
+								)}
+								{shown.help.kind === "table" && <TableBar here={shown.help.here} view={made} />}
+								{shown.help.kind === "words" && <WordsBar view={made} />}
+							</div>
+						</div>
+					)}
+				</div>
+				<article aria-label={t("preview")} className={styles.preview} hidden={fieldView === "write"} ref={preview}>
+					<Markdown text={read} />
+				</article>
 			</div>
 		</div>
 	);
