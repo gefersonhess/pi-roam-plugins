@@ -2,15 +2,19 @@
 // person stops typing, and the file read again while nothing is unsaved, so a change made outside it (Neovim, an agent,
 // git, sync) shows. A save that finds the file changed merges the two by lines (`merge.ts`) and saves the result.
 // Without Use on the machine, or where the address doesn't say which machine shows the file, it is read only.
+import { codeFolding, foldAll, toggleFold, unfoldAll } from "@codemirror/language";
 import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
-import { SearchIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
-import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
+import { SearchIcon, useAction, useHeld, useMessages, useRegistry } from "@earendil-works/pi-roam/v1/web";
+import { FilePane, type FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
+import { CommandMenu, commandsAt, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
 import { getCM, Vim, vim } from "@replit/codemirror-vim";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { EditorAction, Resolved } from "./actions.ts";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
 import { type FieldView, FieldViews } from "./field-views.tsx";
@@ -18,12 +22,15 @@ import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
 import { Insertions } from "./insertions.tsx";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
+import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
-import { type KeyMode, VimMode } from "./preferences.ts";
+import { type KeyMode, VimMode, VimRc } from "./preferences.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
+import { applyVimrc, optionsExtension, runIn } from "./vim-setup.ts";
+import { NO_OPTIONS } from "./vimrc.ts";
 import { type Where, whereIn } from "./where.ts";
 import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 
@@ -47,7 +54,8 @@ type Status =
 	| { readonly kind: "outside" }
 	| { readonly kind: "merged"; readonly conflicts: number }
 	| { readonly kind: "failed"; readonly error: string }
-	| { readonly kind: "readOnly"; readonly why: "access" | "where" };
+	| { readonly kind: "readOnly"; readonly why: "access" | "where" }
+	| { readonly kind: "said"; readonly text: string };
 
 /** Marks a change that came from the file, not from the person: it starts no save. */
 const FromFile = Annotation.define<boolean>();
@@ -60,7 +68,15 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const { t } = useMessages(messages);
 	const own = useAction();
 	const [keyMode] = usePreference(VimMode);
+	const [vimrcText] = usePreference(VimRc);
+	// The vimrc goes to Vim's tables (the page's, shared by every editor) once per text, while Vim mode is on.
+	const vimrc = useMemo(() => (keyMode === "vim" ? applyVimrc(vimrcText) : undefined), [keyMode, vimrcText]);
+	const options = vimrc?.options ?? NO_OPTIONS;
 	const keyModeNow = useRef(keyMode);
+	const optionsNow = useRef(options);
+	const menu = useRegistry(CommandMenu);
+	const side = useSessionSide();
+	const outlineBox = useRef<HTMLSpanElement>(null);
 	// Where the file is, once, read off its download address: `undefined` while asked, `null` where it can't be told.
 	const [where, setWhere] = useState<Where | null | undefined>(undefined);
 	useEffect(() => {
@@ -213,6 +229,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					EditorState.lineSeparator.of("\n"),
 					// Vim first and highest: in Normal mode its keys come before the typing help's.
 					KEYS.of(keysFor(keyModeNow.current)),
+					OPTIONS.of(optionsExtension(optionsNow.current)),
+					FOLDING,
 					WRITABLE.of(writableAs(text.writable)),
 					Prec.highest(
 						keymap.of([
@@ -253,6 +271,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		});
 		view.current = editor;
 		SAVES.set(editor, () => schedule(0));
+		runIn(editor, (resolved) => runner.current(resolved));
 		setMade(editor);
 		setSource(text.text);
 		onStatus({ kind: "shown" });
@@ -264,11 +283,114 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		};
 	}, [text]);
 
-	// The key mode follows the person's preference, in every open editor at once.
+	// The key mode and the vimrc's options follow the person's preferences, in every open editor at once.
 	useEffect(() => {
 		keyModeNow.current = keyMode;
 		made?.dispatch({ effects: KEYS.reconfigure(keysFor(keyMode)) });
 	}, [made, keyMode]);
+	useEffect(() => {
+		optionsNow.current = options;
+		made?.dispatch({ effects: OPTIONS.reconfigure(optionsExtension(options)) });
+	}, [made, options]);
+
+	// What an ex command of the vimrc runs in this editor: an action of its own, or Pi Roam's command.
+	const runner = useRef<(resolved: Resolved) => void>(() => {});
+	runner.current = (resolved) => {
+		const editor = view.current;
+		if (editor === undefined) return;
+		if (resolved.kind === "none") {
+			setStatus({ kind: "said", text: resolved.why });
+			requestAnimationFrame(() => editor.focus());
+		} else if (resolved.kind === "editor") {
+			act(resolved.action, editor);
+			// Vim's ex prompt closing leaves the focus nowhere: the page's keys would then take the next ones.
+			if (STAYS.has(resolved.action)) requestAnimationFrame(() => editor.focus());
+		} else {
+			const handled = commandsAt(document.activeElement);
+			const match = resolved.commands
+				.map((id) => handled.find((each) => each.command === id))
+				.find((each) => each !== undefined);
+			if (match === undefined) setStatus({ kind: "said", text: t("noCommand", resolved.commands.join(", ")) });
+			else runCommand(match.command, () => match.handler.run(undefined), menu);
+		}
+	};
+	const act = (action: EditorAction, editor: EditorView) => {
+		const { state } = editor;
+		const line = state.doc.lineAt(state.selection.main.head);
+		switch (action) {
+			case "save":
+				return schedule(0);
+			case "checkbox": {
+				if (state.readOnly) return;
+				const toggled = checkboxToggled(line.text);
+				const head = Math.min(
+					line.from + toggled.length,
+					state.selection.main.head + (toggled.length - line.length),
+				);
+				return editor.dispatch({
+					changes: { from: line.from, to: line.to, insert: toggled },
+					selection: { anchor: Math.max(line.from, head) },
+				});
+			}
+			case "followLink":
+				return follow(linkAt(line.text, state.selection.main.head - line.from));
+			case "outline":
+				return outlineBox.current?.querySelector("button")?.click();
+			case "find":
+				return setFinding(findingIn(editor));
+			case "toggleSource":
+				return setFieldView((was) => (was === "write" ? "both" : "write"));
+			case "togglePreview":
+				return setFieldView((was) => (was === "read" ? "write" : "read"));
+			case "foldToggle":
+				return void toggleFold(editor);
+			case "foldAll":
+				return void foldAll(editor);
+			case "unfoldAll":
+				return void unfoldAll(editor);
+			case "timestamp": {
+				if (state.readOnly) return;
+				// Templater's timestamp: a heading of the time, and the caret under it.
+				const heading = `## ${stampAt(new Date(), true)}\n\n`;
+				const at = line.text.trim() === "" ? line.from : line.to;
+				const insert = line.text.trim() === "" ? heading : `\n\n${heading}`;
+				return editor.dispatch({
+					changes: { from: at, to: at, insert },
+					selection: { anchor: at + insert.length },
+				});
+			}
+			case "date": {
+				if (state.readOnly) return;
+				const date = stampAt(new Date(), false);
+				const { from, to } = state.selection.main;
+				return editor.dispatch({ changes: { from, to, insert: date }, selection: { anchor: from + date.length } });
+			}
+			case "back":
+				return history.back();
+			case "forward":
+				return history.forward();
+		}
+	};
+	// A link followed: a web address in a new tab; a note in the File pane, found as Obsidian finds it.
+	const follow = (link: string | undefined) => {
+		if (link === undefined) {
+			setStatus({ kind: "said", text: t("noLink") });
+			return;
+		}
+		if (/^[a-z][a-z0-9+.-]*:/i.test(link)) {
+			window.open(link, "_blank", "noopener");
+			return;
+		}
+		if (held === undefined || !where) return;
+		void action
+			.overlap((ctx) => held.plain.locate({ link }, ctx))
+			.then((found) => {
+				if (found.kind !== "done" || found.value.kind !== "found")
+					setStatus({ kind: "said", text: t("linkMissing", link) });
+				else if (side === undefined) setStatus({ kind: "said", text: t("linkElsewhere", found.value.path) });
+				else side.open(FilePane, { machine: where.machine, path: found.value.path });
+			});
+	};
 
 	// Unsaved text is saved when the pane goes.
 	useEffect(
@@ -324,6 +446,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				return t("saveFailed", status.error);
 			case "readOnly":
 				return status.why === "where" ? t("readOnlyWhere") : t("readOnly");
+			case "said":
+				return status.text;
 		}
 	};
 
@@ -331,7 +455,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		<div className={styles.editor} data-markdown-editor="">
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
-				<OutlineMenu headings={headings} onGo={go} {...(writable && { onMove: move })} />
+				<span className={styles.outline} ref={outlineBox}>
+					<OutlineMenu headings={headings} onGo={go} {...(writable && { onMove: move })} />
+				</span>
 				{fieldView !== "read" && made !== undefined && (
 					<IconButton
 						aria-label={t("findAndReplace")}
@@ -393,6 +519,36 @@ const WRITABLE = new Compartment();
 
 /** How the editor takes keys: Vim's or none of its own. */
 const KEYS = new Compartment();
+
+/** The editor's actions after which the focus goes back to the text (the others open something that takes it). */
+const STAYS: ReadonlySet<EditorAction> = new Set([
+	"save",
+	"checkbox",
+	"foldToggle",
+	"foldAll",
+	"unfoldAll",
+	"timestamp",
+	"date",
+	"toggleSource",
+]);
+
+/** The vimrc's options: line numbers, the caret's line, the room kept around the caret. */
+const OPTIONS = new Compartment();
+
+/** Folding by headings and blocks (Markdown's own folds), for Vim's `za`, `zM` and `zR` and the vimrc's fold actions. */
+const FOLDING: Extension = [
+	codeFolding({ placeholderText: "…" }),
+	EditorView.theme({
+		".cm-foldPlaceholder": {
+			backgroundColor: "var(--semantic-color-background-fill-secondary)",
+			border: "none",
+			color: "var(--semantic-color-text-secondary)",
+			padding: "0 6px",
+			margin: "0 4px",
+			borderRadius: "4px",
+		},
+	}),
+];
 
 /** What saves each open editor at once: Vim's `:w` reaches its editor's through this. */
 const SAVES = new WeakMap<EditorView, () => void>();

@@ -13,6 +13,9 @@ const Text = str({ max: TEXT_MAX });
 /** What a file's text was when it was read or written: a fingerprint of its text, never shown to people. */
 const Stamp = str({ max: 64 });
 
+/** What a link names: the file found (its full path), or none. */
+export const Located = union([obj({ kind: lit("found"), path: str({ max: 4096 }) }), obj({ kind: lit("missing") })]);
+
 /** What a write answers: written (the new stamp), or refused because the file changed since `base` (its text now). */
 export const Written = union([
 	obj({ kind: lit("saved"), stamp: Stamp }),
@@ -39,5 +42,10 @@ export const MarkdownFile = markdownPlugin.remote("file", {
 		 * (a stamp `read` or `write` answered): then nothing is written and the answer carries its text now.
 		 */
 		write: method(obj({ text: Text, base: Stamp }), Written),
+		/**
+		 * The file a link in this one names (`[[name]]`, `[text](path)`), as Obsidian finds it: beside this file, from the
+		 * vault's root (the nearest folder above with `.obsidian`), else the one note of that name in the vault. Use only.
+		 */
+		locate: method(obj({ link: str({ max: 1000 }) }), Located),
 	},
 });

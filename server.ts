@@ -6,11 +6,11 @@ import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/ser
 import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { MarkdownFile, TEXT_MAX } from "./contract.ts";
-import { VimMode } from "./preferences.ts";
+import { VimMode, VimRc } from "./preferences.ts";
 import { stampOf } from "./stamp.ts";
 
 export default defineFacet((host, self) => {
-	self.contribute(Preferences, [VimMode]);
+	self.contribute(Preferences, [VimMode, VimRc]);
 	host.serve(
 		MarkdownFile,
 		({ workspace, machine, path }, _principal, { access }, own) => {
@@ -43,6 +43,41 @@ export default defineFacet((host, self) => {
 					const text = await textOf(at, real, ctx);
 					return { text, stamp: stampOf(text), writable: access === "use" };
 				},
+				locate: async ({ link }, ctx) => {
+					if (access !== "use") return MISSING;
+					const { at, real } = await reached(ctx);
+					const exists = async (candidate: string) => {
+						const info = await at.env.fileInfo(candidate, ctx);
+						return info.ok && info.value.kind === "file";
+					};
+					const named = link.endsWith(".md") || /\.[a-z0-9]+$/i.test(link) ? [link] : [`${link}.md`, link];
+					const folder = parentOf(real);
+					// Beside this file, then each folder above it up to the vault's root (the first with `.obsidian`).
+					let root: string | undefined;
+					for (
+						let dir: string | undefined = folder;
+						dir !== undefined;
+						dir = dir === "/" ? undefined : parentOf(dir)
+					) {
+						for (const name of named) {
+							const candidate = name.startsWith("/") ? name : `${dir === "/" ? "" : dir}/${name}`;
+							if (await exists(candidate)) return { kind: "found", path: candidate } as const;
+						}
+						const vault = await at.env.fileInfo(`${dir === "/" ? "" : dir}/.obsidian`, ctx);
+						if (vault.ok && vault.value.kind === "directory") {
+							root = dir;
+							break;
+						}
+					}
+					// Obsidian's short links: the one note of that name anywhere in the vault.
+					if (root === undefined || at.env.listFiles === undefined) return MISSING;
+					const listed = await at.env.listFiles(root, { hidden: false, exclude: ["node_modules"] }, ctx);
+					if (!listed.ok) return MISSING;
+					const found = listed.value.entries.find(
+						(entry) => entry.kind === "file" && named.some((name) => `/${entry.path}`.endsWith(`/${name}`)),
+					);
+					return found === undefined ? MISSING : ({ kind: "found", path: `${root}/${found.path}` } as const);
+				},
 				write: async ({ text, base }, ctx) => {
 					if (access !== "use") throw invalid("args", "markdown: you may read this file, not change it");
 					const { at, real } = await reached(ctx);
@@ -51,9 +86,8 @@ export default defineFacet((host, self) => {
 					if (stamp !== base) return { kind: "changed", text: now, stamp } as const;
 					if (text === now) return { kind: "saved", stamp } as const;
 					// Beside it, then renamed onto it: a reader never sees half a text, a crash leaves the file as it was.
-					const slash = real.lastIndexOf("/");
-					const folder = slash <= 0 ? "/" : real.slice(0, slash);
-					const name = real.slice(slash + 1);
+					const folder = parentOf(real);
+					const name = real.slice(real.lastIndexOf("/") + 1);
 					const temp = `${folder}/.${name}.pi-markdown-${uuidv7()}`;
 					const wrote = await at.env.writeFile(temp, text, ctx);
 					if (!wrote.ok) throw invalid("args", `markdown: ${path}: ${wrote.error.message}`);
@@ -80,6 +114,15 @@ export default defineFacet((host, self) => {
 		},
 	);
 });
+
+/** No file found for a link. */
+const MISSING = { kind: "missing" } as const;
+
+/** The folder `path` is in. */
+function parentOf(path: string): string {
+	const slash = path.lastIndexOf("/");
+	return slash <= 0 ? "/" : path.slice(0, slash);
+}
 
 /** Use's reach: anywhere on the machine. */
 const USE = { kind: "use" } as const;
