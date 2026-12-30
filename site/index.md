@@ -16,7 +16,7 @@ symlink a checkout.
 
 <div class="plugins">
 <a href="./vim"><img src="../plugins/vim/images/which-key.webp" alt=""><strong>Vim</strong><span>Modal editing in the composer, a live Which-Key leader, jump hints, session switchers and keyboard answers to agent requests.</span></a>
-<a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a sidebar without empty places.</span></a>
+<a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a focus signal for split panes.</span></a>
 <a href="./markdown"><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
 <a href="./github"><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
@@ -63,8 +63,6 @@ More room for what agents write. [Read more →](./workbench)
 - **Full-width prompts** across the column keylines, with a left accent.
 - **Quiet code fences:** top and bottom rules instead of boxed backgrounds.
 - **Compact file chips:** long inline paths shorten to their file name; the full path stays in the tooltip and opens on click.
-- **Smart sidebar:** places without open sessions hide until you need them, with a footer toggle and a command to show
-  them all; denser rows on desktop.
 - **Multi-pane focus signal:** when multiple pane groups are open, highlights the focused group's border, split divider and tab bar rule.
 - **Cleaner footer:** the spend figure goes, the context and cache meters stay.
 
