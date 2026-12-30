@@ -40,5 +40,9 @@
 		"@replit/codemirror-vim": "6.4.0",
 		"diff": "10.0.1",
 		"yaml": "2.9.1"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/gefersonhess/markdown.git"
 	}
 }
