@@ -1,10 +1,11 @@
 // The Markdown plugin on the page: the editor as the first viewer of Markdown files in the File pane (Pi Roam's
 // rendered view and the text view stay choices after it), its Vim mode row in Your settings, and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { KeyboardIcon } from "@earendil-works/pi-roam/v1/web";
+import { command, KeyboardIcon } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { preferenceSection, preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
 import { choicePicker } from "./choice-picker.tsx";
+import { ZenCommand } from "./commands.ts";
 import { MarkdownEditor } from "./editor.tsx";
 import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
@@ -61,6 +62,7 @@ export default defineFacet((_host, self) => {
 		icon: KeyboardIcon,
 		component: VimrcSection,
 	});
+	command(self, ZenCommand);
 	self.contribute(Translations, messages.translations);
 });
 

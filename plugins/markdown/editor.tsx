@@ -18,6 +18,7 @@ import {
 	SearchIcon,
 	type Target,
 	useAction,
+	useCommand,
 	useHeld,
 	useLinks,
 	useMessages,
@@ -38,6 +39,7 @@ import {
 	useState,
 } from "react";
 import type { EditorAction, Resolved } from "./actions.ts";
+import { ZenCommand } from "./commands.ts";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
 import { type FieldView, FieldViews } from "./field-views.tsx";
@@ -355,15 +357,6 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 								},
 							},
 							{
-								// Zen mode, in and out: the same keys, also where the bar is gone.
-								key: "Mod-Alt-z",
-								preventDefault: true,
-								run: () => {
-									runner.current({ kind: "editor", action: "zen" });
-									return true;
-								},
-							},
-							{
 								key: "Mod-f",
 								preventDefault: true,
 								run: (each) => {
@@ -497,6 +490,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		if (undo?.sidebar === true) runPi(["pi.coding.show-sidebar"]);
 		requestAnimationFrame(() => view.current?.focus());
 	};
+	// Zen mode's command (Pi Roam's, in Cmd+K and Keyboard shortcuts, Cmd/Ctrl+Alt+Z unless rebound): in and out, for
+	// the note the focus is in.
+	useCommand(ZenCommand, made === undefined ? undefined : () => runner.current({ kind: "editor", action: "zen" }));
 	// Full screen left by the browser's own way (Esc held): zen mode ends with it.
 	useEffect(() => {
 		const left = () => {
@@ -689,12 +685,6 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		const scroller = scrollerOf(event.currentTarget);
 		const by = (top: number) => scroller.scrollBy({ top, behavior: "auto" });
 		const half = scroller.clientHeight / 2;
-		if ((event.metaKey || event.ctrlKey) && event.altKey && event.code === "KeyZ") {
-			event.preventDefault();
-			event.stopPropagation();
-			runner.current({ kind: "editor", action: "zen" });
-			return;
-		}
 		const key = `${event.ctrlKey ? "C-" : ""}${event.key === " " ? "Space" : event.key}`;
 		const sequence = pending.current + key;
 		pending.current = "";
