@@ -1,0 +1,43 @@
+// The Markdown plugin's contract: a Markdown file on a machine as a person reads and writes it from a place (a session
+// whose File pane shows it). The file is the text: nothing of it is kept in Pi.
+import { bool, lit, method, obj, oneOf, Server, str, TypedPath, union, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { MachineId } from "@earendil-works/pi-roam/v1/environments";
+import { markdownPlugin } from "./plugin.ts";
+
+/** The largest text the editor reads or writes, in UTF-16 code units: the File pane's own text limit (1 MiB). */
+export const TEXT_MAX = 1024 * 1024;
+
+/** A file's text. */
+const Text = str({ max: TEXT_MAX });
+
+/** What a file's text was when it was read or written: a fingerprint of its text, never shown to people. */
+const Stamp = str({ max: 64 });
+
+/** What a write answers: written (the new stamp), or refused because the file changed since `base` (its text now). */
+export const Written = union([
+	obj({ kind: lit("saved"), stamp: Stamp }),
+	obj({ kind: lit("changed"), text: Text, stamp: Stamp }),
+]);
+
+/**
+ * The Markdown file at `path` on `machine`, as a person reaches it from `workspace`: one with Use on the machine there
+ * reads and writes it anywhere; one with Read alone reads it inside the place's folders and never writes (`pi.files`'
+ * rule).
+ */
+export const MarkdownFile = markdownPlugin.remote("file", {
+	version: 1,
+	params: { workspace: WorkspaceId, machine: MachineId, path: TypedPath },
+	hostAddress: () => Server(),
+	// The caller's access to the machine at the place: `read` reads only, `use` also writes.
+	admission: obj({ access: oneOf("use", "read") }),
+	state: {},
+	methods: {
+		/** The file's text now, with its stamp, and whether the caller may write it (Use on the machine). */
+		read: method(obj({}), obj({ text: Text, stamp: Stamp, writable: bool() })),
+		/**
+		 * Writes `text` over the file, through a file beside it renamed onto it, unless the file changed since `base`
+		 * (a stamp `read` or `write` answered): then nothing is written and the answer carries its text now.
+		 */
+		write: method(obj({ text: Text, base: Stamp }), Written),
+	},
+});
