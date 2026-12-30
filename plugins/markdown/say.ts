@@ -6,3 +6,6 @@ import { messages } from "./messages.ts";
 export function useSay() {
 	return useMessages(messages);
 }
+
+/** The texts' function `useSay` gives. */
+export type Say = ReturnType<typeof useSay>["t"];

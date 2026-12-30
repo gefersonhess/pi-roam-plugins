@@ -418,3 +418,44 @@ textarea.vimrcField {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 }
+
+.counts {
+	flex: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+/* Zen mode: the note alone. Its bar goes; a quiet button in the corner leaves. */
+.editor {
+	position: relative;
+}
+
+.editor[data-zen] .bar {
+	display: none;
+}
+
+.editor[data-zen] .panes {
+	grid-template-columns: minmax(0, 44rem);
+	justify-content: center;
+	padding-block-start: 4vb;
+}
+
+.zenLeave {
+	position: sticky;
+	z-index: var(--semantic-number-layer-sticky);
+	inset-block-start: var(--semantic-dimension-space-gap-small);
+	align-self: flex-end;
+	margin-inline-end: var(--semantic-dimension-space-gap-small);
+	opacity: 0.35;
+	transition: opacity 120ms ease;
+}
+
+.zenLeave:is(:hover, :focus-visible) {
+	opacity: 1;
+}
+
+.editor:fullscreen {
+	overflow-y: auto;
+	background: var(--semantic-color-background-canvas);
+}

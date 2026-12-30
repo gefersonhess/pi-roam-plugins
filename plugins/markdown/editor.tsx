@@ -12,7 +12,9 @@ import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	CloseIcon,
 	navigate,
+	OpenInFullIcon,
 	SearchIcon,
 	type Target,
 	useAction,
@@ -50,7 +52,7 @@ import { messages } from "./messages.ts";
 import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
-import { FoldOnOpen, type KeyMode, VimMode, VimRc } from "./preferences.ts";
+import { FocusMode, FoldOnOpen, type KeyMode, Typewriter, VimMode, VimRc, ZenWhere } from "./preferences.ts";
 import { frontmatterOf } from "./properties.ts";
 import { PropertiesTable } from "./properties-table.tsx";
 import { PROPERTIES } from "./properties-view.ts";
@@ -61,6 +63,7 @@ import { applyVimrc, optionsExtension, runIn } from "./vim-setup.ts";
 import { NO_OPTIONS } from "./vimrc.ts";
 import { type Where, whereIn } from "./where.ts";
 import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
+import { countsOf, FOCUS, TYPEWRITER } from "./writing-modes.ts";
 
 /** How long the text stays unchanged before it is saved, in milliseconds. */
 const SAVE_AFTER = 800;
@@ -101,6 +104,21 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [keyMode] = usePreference(VimMode);
 	const [vimrcText] = usePreference(VimRc);
 	const [foldLevel] = usePreference(FoldOnOpen);
+	const [typewriterSet] = usePreference(Typewriter);
+	const [focusSet] = usePreference(FocusMode);
+	const [zenWhere] = usePreference(ZenWhere);
+	// The writing modes: the person's settings, which `:typewriter` and `:focus` switch for this note, and zen mode,
+	// which turns both on while it lasts.
+	const [typewriterOn, setTypewriterOn] = useState(typewriterSet === "on");
+	const [focusOn, setFocusOn] = useState(focusSet === "on");
+	useEffect(() => setTypewriterOn(typewriterSet === "on"), [typewriterSet]);
+	useEffect(() => setFocusOn(focusSet === "on"), [focusSet]);
+	const [zen, setZen] = useState(false);
+	const zenUndo = useRef<
+		{ readonly zoomed: boolean; readonly sidebar: boolean; readonly screen: boolean } | undefined
+	>(undefined);
+	const modesNow = useRef<Extension>([]);
+	const [selectedWords, setSelectedWords] = useState(0);
 	const foldLevelNow = useRef(foldLevel);
 	foldLevelNow.current = foldLevel;
 	// The vimrc goes to Vim's tables (the page's, shared by every editor) once per text, while Vim mode is on.
@@ -298,6 +316,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					// Vim first and highest: in Normal mode its keys come before the typing help's.
 					KEYS.of(keysFor(keyModeNow.current)),
 					OPTIONS.of(optionsExtension(optionsNow.current)),
+					MODES.of(modesNow.current),
 					FOLDING,
 					WRITABLE.of(writableAs(text.writable)),
 					Prec.highest(
@@ -330,6 +349,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 								read: (each) => (box.current === null ? undefined : shownIn(each, box.current)),
 								write: (next) => setShown(next),
 							});
+						if (update.selectionSet) {
+							const { from, to } = update.state.selection.main;
+							const selected = from === to ? 0 : countsOf(update.state.sliceDoc(from, to)).words;
+							setSelectedWords((was) => (was === selected ? was : selected));
+						}
 						const refolded = update.transactions.some((each) =>
 							each.effects.some((effect) => effect.is(foldEffect) || effect.is(unfoldEffect)),
 						);
@@ -348,6 +372,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		});
 		view.current = editor;
 		SAVES.set(editor, () => schedule(0));
+		MODE_ACTIONS.set(editor, (action) => runner.current({ kind: "editor", action }));
 		runIn(editor, (resolved) => runner.current(resolved));
 		// Fold on open: the headings of the person's level and deeper start folded, in the text and the preview.
 		if (foldLevelNow.current !== "off") foldFrom(editor, Number(foldLevelNow.current));
@@ -385,14 +410,65 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			// Vim's ex prompt closing leaves the focus nowhere: the page's keys would then take the next ones.
 			if (STAYS.has(resolved.action)) requestAnimationFrame(() => editor.focus());
 		} else {
-			const handled = commandsAt(document.activeElement);
-			const match = resolved.commands
-				.map((id) => handled.find((each) => each.command === id))
-				.find((each) => each !== undefined);
-			if (match === undefined) setStatus({ kind: "said", text: t("noCommand", resolved.commands.join(", ")) });
-			else runCommand(match.command, () => match.handler.run(undefined), menu);
+			if (!runPi(resolved.commands)) setStatus({ kind: "said", text: t("noCommand", resolved.commands.join(", ")) });
 		}
 	};
+	// Runs the first of Pi Roam's `commands` that applies where the focus is; whether one did.
+	const runPi = (commands: readonly string[]): boolean => {
+		const handled = commandsAt(document.activeElement);
+		const match = commands
+			.map((id) => handled.find((each) => each.command === id))
+			.find((each) => each !== undefined);
+		if (match !== undefined) runCommand(match.command, () => match.handler.run(undefined), menu);
+		return match !== undefined;
+	};
+	// Zen mode: the note alone (its pane zoomed, the sidebar hidden, the bar away, or the whole screen), with typewriter
+	// and focus on. Leaving puts back what it changed.
+	const enterZen = () => {
+		if (zenWhere === "screen" && root.current?.requestFullscreen !== undefined) {
+			zenUndo.current = { zoomed: false, sidebar: false, screen: true };
+			void root.current
+				.requestFullscreen()
+				// Esc is Vim's while the screen is the note's: holding it leaves full screen, as browsers do.
+				.then(() =>
+					(navigator as { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(["Escape"]),
+				)
+				.catch(() => {});
+		} else
+			zenUndo.current = {
+				zoomed: runPi(["pi.layout.zoom"]),
+				sidebar: runPi(["pi.coding.hide-sidebar"]),
+				screen: false,
+			};
+		setZen(true);
+		requestAnimationFrame(() => view.current?.focus());
+	};
+	const leaveZen = () => {
+		const undo = zenUndo.current;
+		zenUndo.current = undefined;
+		setZen(false);
+		if (undo?.screen === true && document.fullscreenElement !== null) void document.exitFullscreen().catch(() => {});
+		if (undo?.zoomed === true) runPi(["pi.layout.zoom"]);
+		if (undo?.sidebar === true) runPi(["pi.coding.show-sidebar"]);
+		requestAnimationFrame(() => view.current?.focus());
+	};
+	// Full screen left by the browser's own way (Esc held): zen mode ends with it.
+	useEffect(() => {
+		const left = () => {
+			if (document.fullscreenElement === null && zenUndo.current?.screen === true) {
+				zenUndo.current = undefined;
+				setZen(false);
+			}
+		};
+		document.addEventListener("fullscreenchange", left);
+		return () => document.removeEventListener("fullscreenchange", left);
+	}, []);
+	// The modes in the text follow the switches.
+	useEffect(() => {
+		const modes = [typewriterOn || zen ? TYPEWRITER : [], focusOn || zen ? FOCUS : []];
+		modesNow.current = modes;
+		made?.dispatch({ effects: MODES.reconfigure(modes) });
+	}, [made, typewriterOn, focusOn, zen]);
 	const act = (action: EditorAction, editor: EditorView) => {
 		const { state } = editor;
 		const line = state.doc.lineAt(state.selection.main.head);
@@ -448,6 +524,12 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				return history.back();
 			case "forward":
 				return history.forward();
+			case "zen":
+				return zen ? leaveZen() : enterZen();
+			case "typewriter":
+				return setTypewriterOn((was) => !was);
+			case "focus":
+				return setFocusOn((was) => !was);
 		}
 	};
 	// A link followed: a web address in a new tab; a note in the File pane, found as Obsidian finds it.
@@ -503,6 +585,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	// The preview, the outline and moving sections: over the text as typed, a step behind while typing goes on.
 	const shownText = useDeferredValue(source);
 	const headings = useMemo(() => headingsOf(shownText), [shownText]);
+	const counts = useMemo(() => countsOf(shownText), [shownText]);
 	const read = useMemo(() => withoutFrontmatter(shownText), [shownText]);
 	const look = (to: FieldView) => {
 		setFieldView(to);
@@ -626,9 +709,21 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	return (
 		// `data-keys-own`: page plugins that take keys (the Vim plugin) leave every key here to the editor, but their
 		// Leader chord that works everywhere (Ctrl+Space).
-		<div className={styles.editor} data-keys-own="" data-markdown-editor="" ref={root}>
+		<div className={styles.editor} data-keys-own="" data-markdown-editor="" data-zen={zen || undefined} ref={root}>
+			{zen && (
+				<IconButton aria-label={t("zenLeave")} className={styles.zenLeave} onClick={leaveZen} title={t("zenLeave")}>
+					<CloseIcon />
+				</IconButton>
+			)}
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
+				<Text className={styles.counts} data-markdown-counts="">
+					{selectedWords > 0 ? t("selectedWords", selectedWords, counts.words) : t("words", counts.words)}
+					{counts.minutes > 0 && ` · ${t("minutes", counts.minutes)}`}
+				</Text>
+				<IconButton aria-label={t("zen")} onClick={enterZen} title={t("zen")}>
+					<OpenInFullIcon />
+				</IconButton>
 				<span className={styles.outline} ref={outlineBox}>
 					<OutlineMenu headings={headings} onGo={go} {...(writable && { onMove: move })} />
 				</span>
@@ -763,6 +858,18 @@ const STAYS: ReadonlySet<EditorAction> = new Set([
 
 /** The vimrc's options: line numbers, the caret's line, the room kept around the caret. */
 const OPTIONS = new Compartment();
+
+/** The writing modes in the text: typewriter and focus. */
+const MODES = new Compartment();
+
+/** What runs an editor action in each open editor: `:zen`, `:typewriter` and `:focus` reach theirs through this. */
+const MODE_ACTIONS = new WeakMap<EditorView, (action: EditorAction) => void>();
+
+// `:zen`, `:typewriter` and `:focus`: the writing modes, switched from Vim's command line.
+for (const name of ["zen", "typewriter", "focus"] as const)
+	Vim.defineEx(name, name, (cm: { readonly cm6?: EditorView }) => {
+		if (cm.cm6 !== undefined) MODE_ACTIONS.get(cm.cm6)?.(name);
+	});
 
 /** Folding by headings and blocks (Markdown's own folds), for Vim's `za`, `zM` and `zR` and the vimrc's fold actions. */
 const FOLDING: Extension = [

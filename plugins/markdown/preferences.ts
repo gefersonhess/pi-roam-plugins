@@ -29,3 +29,24 @@ export const FoldOnOpen = markdownPlugin.preference<FoldLevel>("fold-on-open", {
 	schema: oneOf("off", "2", "3"),
 	default: "off",
 });
+
+/** Whether the cursor's line stays in the middle of the pane: typewriter scrolling. */
+export const Typewriter = markdownPlugin.preference<"off" | "on">("typewriter", {
+	version: 1,
+	schema: oneOf("off", "on"),
+	default: "off",
+});
+
+/** Whether every paragraph but the cursor's fades: focus mode. */
+export const FocusMode = markdownPlugin.preference<"off" | "on">("focus", {
+	version: 1,
+	schema: oneOf("off", "on"),
+	default: "off",
+});
+
+/** Where zen mode writes: the note's pane alone, zoomed and without the sidebar, or the whole screen. */
+export const ZenWhere = markdownPlugin.preference<"pane" | "screen">("zen", {
+	version: 1,
+	schema: oneOf("pane", "screen"),
+	default: "pane",
+});

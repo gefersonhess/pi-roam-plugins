@@ -4,11 +4,12 @@ import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { KeyboardIcon } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { preferenceSection, preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
+import { choicePicker } from "./choice-picker.tsx";
 import { MarkdownEditor } from "./editor.tsx";
 import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
 import { markdownPlugin } from "./plugin.ts";
-import { FoldOnOpen, VimMode } from "./preferences.ts";
+import { FocusMode, FoldOnOpen, Typewriter, VimMode, ZenWhere } from "./preferences.ts";
 import { VimPicker } from "./vim-picker.tsx";
 import { VimrcSection } from "./vimrc-section.tsx";
 
@@ -34,6 +35,18 @@ export default defineFacet((_host, self) => {
 		description: messages.message("foldHint"),
 		component: FoldPicker,
 	});
+	for (const [preference, title, description, component] of [
+		[Typewriter, "typewriterTitle", "typewriterHint", TYPEWRITER_PICKER],
+		[FocusMode, "focusTitle", "focusHint", FOCUS_PICKER],
+		[ZenWhere, "zenTitle", "zenHint", ZEN_PICKER],
+	] as const)
+		preferenceView(self, {
+			preference,
+			title: messages.message(title),
+			group: messages.message("editorGroup"),
+			description: messages.message(description),
+			component,
+		});
 	preferenceSection(self, {
 		name: "markdown-vim",
 		title: messages.message("vimrcTitle"),
@@ -42,3 +55,17 @@ export default defineFacet((_host, self) => {
 	});
 	self.contribute(Translations, messages.translations);
 });
+
+/** The writing modes' rows: Off or On, and where zen mode writes. */
+const TYPEWRITER_PICKER = choicePicker(Typewriter, [
+	{ value: "off", label: (t) => t("vimOff") },
+	{ value: "on", label: (t) => t("vimOn") },
+]);
+const FOCUS_PICKER = choicePicker(FocusMode, [
+	{ value: "off", label: (t) => t("vimOff") },
+	{ value: "on", label: (t) => t("vimOn") },
+]);
+const ZEN_PICKER = choicePicker(ZenWhere, [
+	{ value: "pane", label: (t) => t("zenPane") },
+	{ value: "screen", label: (t) => t("zenScreen") },
+]);

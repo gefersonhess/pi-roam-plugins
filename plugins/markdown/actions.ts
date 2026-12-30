@@ -18,6 +18,9 @@ export const EDITOR_ACTIONS = [
 	"date",
 	"back",
 	"forward",
+	"zen",
+	"typewriter",
+	"focus",
 ] as const;
 
 /** One of the editor's own actions. */
