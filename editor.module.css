@@ -402,3 +402,19 @@ textarea.vimrcField {
 	font-size: 0.85em;
 	white-space: pre-wrap;
 }
+
+.jira {
+	margin-block: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-inline-start: 3px solid var(--semantic-color-text-link);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.jiraBar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}

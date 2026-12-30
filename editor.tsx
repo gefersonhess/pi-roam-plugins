@@ -40,7 +40,9 @@ import { type FieldView, FieldViews } from "./field-views.tsx";
 import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
 import { foldedHeadings, foldFrom, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
 import { Insertions } from "./insertions.tsx";
+import { PREVIEW_COMPONENTS } from "./jira-block.tsx";
 import { LinkPicker } from "./link-picker.tsx";
+import { MATH } from "./math-view.ts";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
 import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
@@ -317,6 +319,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						]),
 					),
 					WRITING,
+					MATH,
 					PROPERTIES,
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
@@ -703,7 +706,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					tabIndex={0}
 				>
 					<PropertiesTable markdown={shownText} />
-					<Markdown text={read} />
+					<Markdown components={PREVIEW_COMPONENTS} text={read} />
 				</article>
 			</div>
 		</div>
@@ -897,7 +900,9 @@ function helpIn(state: EditorState): Help | undefined {
 
 /** What to show, and where in `box`: a toolbar above its text, where it hides nothing being written. */
 function shownIn(view: EditorView, box: HTMLElement): Shown | undefined {
-	const help = view.hasFocus && isTyping(view) ? helpIn(view.state) : undefined;
+	// In Vim's Normal mode only a table's toolbar shows: the others are for typing.
+	const found = view.hasFocus ? helpIn(view.state) : undefined;
+	const help = found?.kind === "table" || isTyping(view) ? found : undefined;
 	if (help === undefined) return undefined;
 	const { left, top } = box.getBoundingClientRect();
 	const { from, to } = view.state.selection.main;
