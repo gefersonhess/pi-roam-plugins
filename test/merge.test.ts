@@ -43,9 +43,9 @@ test("a stamp follows the text", () => {
 	assert.notEqual(stampOf(base), stampOf(base.replace("One", "one")));
 });
 
-test("the File pane's machine and session are read off the address", () => {
-	const address = "/w/root/personal/s1/-/~side/pi.files.file/m1/Users/me/notes/a%20b.md";
-	assert.deepEqual(whereIn(address, "/Users/me/notes/a b.md"), { workspace: "s1", machine: "m1" });
-	assert.equal(whereIn(address, "/Users/me/notes/other.md"), undefined);
+test("the file's machine and place are read off its download address", () => {
+	const url = "/x/pi.files/download/s1/m1/Users/me/notes/a%20b.md?once=abc";
+	assert.deepEqual(whereIn(url, "/Users/me/notes/a b.md"), { workspace: "s1", machine: "m1" });
+	assert.equal(whereIn(url, "/Users/me/notes/other.md"), undefined);
 	assert.equal(whereIn("/w/root/s1", "/x.md"), undefined);
 });

@@ -16,7 +16,7 @@ export const messages = markdownPlugin.messages({
 			`Changed outside the editor on the same lines (${plural(count, "place")}): your text was kept and saved`,
 		saveFailed: (error: string) => `Couldn't save: ${error}. Trying again.`,
 		readOnly: "Read only: you may read this file, not change it",
-		readOnlyWhere: "Read only: open it from a session's Files to edit it",
+		readOnlyWhere: "Read only: Pi Roam didn't say which machine this file is on",
 		tooLarge: "This file is too large or isn't text.",
 
 		insertMenu: "Insert",

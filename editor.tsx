@@ -21,7 +21,7 @@ import { OutlineMenu } from "./outline-menu.tsx";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
-import { whereIn } from "./where.ts";
+import { type Where, whereIn } from "./where.ts";
 import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 
 /** How long the text stays unchanged before it is saved, in milliseconds. */
@@ -55,12 +55,19 @@ type Base = { text: string; stamp: string };
 /** The editor (see the file's head). */
 export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const { t } = useMessages(messages);
-	// Read once, when the pane opens: the File pane it opens in is the one the address shows.
-	const [where] = useState(() => whereIn(window.location.pathname, file.path));
-	const hold = useHeld(MarkdownFile, where === undefined ? undefined : { ...where, path: file.path }, NO_READ);
+	const own = useAction();
+	// Where the file is, once, read off its download address: `undefined` while asked, `null` where it can't be told.
+	const [where, setWhere] = useState<Where | null | undefined>(undefined);
+	useEffect(() => {
+		void own
+			.overlap((ctx) => file.url("once", ctx))
+			.then((url) => {
+				setWhere(url.kind === "done" ? (whereIn(url.value, file.path) ?? null) : null);
+			});
+	}, [own, file]);
+	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, NO_READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
-	const own = useAction();
 	const [status, setStatus] = useState<Status>({ kind: "saved" });
 	const [text, setText] = useState<{ readonly text: string; readonly writable: boolean } | undefined>(undefined);
 	const parent = useRef<HTMLDivElement>(null);
@@ -77,9 +84,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [finding, setFinding] = useState<Finding | null>(null);
 
 	// The first read: through the file object (read only) where it can't be written from here, else through ours.
-	const unreachable = where === undefined || hold.kind === "unavailable" || hold.kind === "failed";
+	const unreachable = where === null || hold.kind === "unavailable" || hold.kind === "failed";
 	useEffect(() => {
-		if (text !== undefined) return;
+		if (text !== undefined || where === undefined) return;
 		if (unreachable) {
 			void own
 				.overlap((ctx) => file.text(ctx))
@@ -87,7 +94,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					if (read.kind !== "done") onStatus({ kind: "failed", text: read.error });
 					else if (read.value === undefined) onStatus({ kind: "failed", text: t("tooLarge") });
 					else {
-						setStatus({ kind: "readOnly", why: where === undefined ? "where" : "access" });
+						setStatus({ kind: "readOnly", why: where === null ? "where" : "access" });
 						setText({ text: read.value, writable: false });
 					}
 				});
