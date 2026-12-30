@@ -5,9 +5,10 @@ import { KeyboardIcon } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { preferenceSection, preferenceView } from "@earendil-works/pi-roam/v1/web/preferences";
 import { MarkdownEditor } from "./editor.tsx";
+import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
 import { markdownPlugin } from "./plugin.ts";
-import { VimMode } from "./preferences.ts";
+import { FoldOnOpen, VimMode } from "./preferences.ts";
 import { VimPicker } from "./vim-picker.tsx";
 import { VimrcSection } from "./vimrc-section.tsx";
 
@@ -25,6 +26,13 @@ export default defineFacet((_host, self) => {
 		group: messages.message("editorGroup"),
 		description: messages.message("vimHint"),
 		component: VimPicker,
+	});
+	preferenceView(self, {
+		preference: FoldOnOpen,
+		title: messages.message("foldTitle"),
+		group: messages.message("editorGroup"),
+		description: messages.message("foldHint"),
+		component: FoldPicker,
 	});
 	preferenceSection(self, {
 		name: "markdown-vim",

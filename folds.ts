@@ -1,10 +1,10 @@
 // The editor's folds, as the preview shows them: which headings are folded (by their place among the note's headings,
 // as `headingsOf` counts them and the preview draws them), and the preview's blocks under each hidden, up to the next
 // heading of its level or above.
-import { foldable, foldEffect, foldedRanges, unfoldEffect } from "@codemirror/language";
+import { ensureSyntaxTree, foldable, foldEffect, foldedRanges, unfoldEffect } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import type { Heading } from "./outline.ts";
+import { type Heading, headingsOf } from "./outline.ts";
 
 /** The places (among `headings`) of the headings whose sections `state` folds. */
 export function foldedHeadings(state: EditorState, headings: readonly Heading[]): readonly number[] {
@@ -64,4 +64,19 @@ export function foldPreview(preview: HTMLElement, folded: readonly number[]): vo
 			}
 		}
 	}
+}
+
+/** Folds, in `view`, the section of every heading of `level` or deeper: a note as Fold on open opens it. */
+export function foldFrom(view: EditorView, level: number): void {
+	const { state } = view;
+	// The whole tree first: a long note's headings far down fold too.
+	ensureSyntaxTree(state, state.doc.length, 200);
+	const effects = headingsOf(state.doc.toString())
+		.filter((heading) => heading.level >= level)
+		.flatMap((heading) => {
+			const line = state.doc.lineAt(heading.at);
+			const range = foldable(state, line.from, line.to);
+			return range === null ? [] : [foldEffect.of(range)];
+		});
+	if (effects.length > 0) view.dispatch({ effects });
 }

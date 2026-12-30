@@ -12,6 +12,11 @@ export const messages = markdownPlugin.messages({
 		vimHint: "Vim's modes and motions in the Markdown editor: Esc for Normal mode, :w to save",
 		vimOff: "Off",
 		vimOn: "On",
+		foldTitle: "Fold on open",
+		foldHint: "A note opens with these headings folded, in the text and the preview",
+		foldOff: "Off",
+		fold2: "Level 2 and below",
+		fold3: "Level 3 and below",
 		vimrcTitle: "Vim settings",
 		vimrcIntro:
 			"Lines as Obsidian's Vimrc Support reads them: let mapleader, set, the map commands, unmap, and exmap with obcommand, editor or pi. They apply in the Markdown editor while Vim mode is on.",

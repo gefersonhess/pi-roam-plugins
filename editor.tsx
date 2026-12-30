@@ -38,7 +38,7 @@ import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
 import { type FieldView, FieldViews } from "./field-views.tsx";
 import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
-import { foldedHeadings, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
+import { foldedHeadings, foldFrom, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
 import { Insertions } from "./insertions.tsx";
 import { LinkPicker } from "./link-picker.tsx";
 import { merge3 } from "./merge.ts";
@@ -46,7 +46,7 @@ import { messages } from "./messages.ts";
 import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
-import { type KeyMode, VimMode, VimRc } from "./preferences.ts";
+import { FoldOnOpen, type KeyMode, VimMode, VimRc } from "./preferences.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
@@ -90,6 +90,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const own = useAction();
 	const [keyMode] = usePreference(VimMode);
 	const [vimrcText] = usePreference(VimRc);
+	const [foldLevel] = usePreference(FoldOnOpen);
+	const foldLevelNow = useRef(foldLevel);
+	foldLevelNow.current = foldLevel;
 	// The vimrc goes to Vim's tables (the page's, shared by every editor) once per text, while Vim mode is on.
 	const vimrc = useMemo(() => (keyMode === "vim" ? applyVimrc(vimrcText) : undefined), [keyMode, vimrcText]);
 	const options = vimrc?.options ?? NO_OPTIONS;
@@ -304,6 +307,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		view.current = editor;
 		SAVES.set(editor, () => schedule(0));
 		runIn(editor, (resolved) => runner.current(resolved));
+		// Fold on open: the headings of the person's level and deeper start folded, in the text and the preview.
+		if (foldLevelNow.current !== "off") foldFrom(editor, Number(foldLevelNow.current));
 		setMade(editor);
 		setSource(text.text);
 		onStatus({ kind: "shown" });
@@ -750,20 +755,23 @@ function keysFor(mode: KeyMode): Extension {
 	return mode === "vim" ? [Prec.highest(vim({ status: true })), drawSelection(), VIM_LOOK] : [];
 }
 
-/** Vim's selection (Visual mode) and its block cursor, in the page's colours. */
-const VIM_LOOK = EditorView.theme({
-	".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
-		backgroundColor: "color-mix(in srgb, var(--semantic-color-text-link, #1f62d0) 28%, transparent)",
-	},
-	".cm-fat-cursor": {
-		background: "color-mix(in srgb, var(--semantic-color-text-primary) 55%, transparent)",
-		color: "var(--semantic-color-background-canvas)",
-	},
-	"&:not(.cm-focused) .cm-fat-cursor": {
-		background: "none",
-		outline: "solid 1px var(--semantic-color-text-secondary)",
-	},
-});
+/** Vim's selection (Visual mode) and its block cursor, in the page's colours (the person's theme): over Vim's own. */
+const VIM_LOOK = Prec.highest(
+	EditorView.theme({
+		".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+			backgroundColor: "color-mix(in srgb, var(--semantic-color-text-link, #1f62d0) 28%, transparent)",
+		},
+		".cm-fat-cursor": {
+			background: "var(--semantic-color-text-primary) !important",
+			color: "var(--semantic-color-background-canvas) !important",
+		},
+		"&:not(.cm-focused) .cm-fat-cursor": {
+			background: "none !important",
+			outline: "solid 1px var(--semantic-color-text-secondary) !important",
+			color: "transparent !important",
+		},
+	}),
+);
 
 /** Whether `view` is in Vim's Insert mode (or not in Vim at all): where the typing help shows. */
 function isTyping(view: EditorView): boolean {

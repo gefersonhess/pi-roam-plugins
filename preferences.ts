@@ -19,3 +19,13 @@ export const VimRc = markdownPlugin.preference<string>("vimrc", {
 	schema: str({ max: 65536 }),
 	default: "",
 });
+
+/** Which headings a note starts with folded, as Obsidian's Fold on open: none, or those of a level and below. */
+export type FoldLevel = "off" | "2" | "3";
+
+/** The person's fold on open, for all of their pages. Off until they turn it on. */
+export const FoldOnOpen = markdownPlugin.preference<FoldLevel>("fold-on-open", {
+	version: 1,
+	schema: oneOf("off", "2", "3"),
+	default: "off",
+});
