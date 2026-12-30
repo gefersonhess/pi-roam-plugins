@@ -2,6 +2,8 @@
 
 Modal Vim editing in the composer, transcript keyboard navigation, agent request & dialog navigation, home-row jump hints, a live Which-Key leader popup (`<Space>` / `Ctrl+Space`), global session & project switchers, side-pane toggles, and `pedroklein.annotate` integration for Pi Roam.
 
+![The Which-Key leader popup over a session in Normal mode](images/which-key.webp)
+
 ## Features
 
 ### 1. Composer Modal Editing (`INSERT`, `NORMAL`, `VISUAL`, `V-LINE`)
@@ -28,6 +30,9 @@ Modal Vim editing in the composer, transcript keyboard navigation, agent request
 - **Menus & Comboboxes**: `Ctrl+j` / `Ctrl+k` and `Ctrl+n` / `Ctrl+p` move down/up in command menus, comboboxes, and dialogs; plain `j`/`k`, `h`/`l`, `gg`/`G` navigate open menus.
 
 ### 4. Global Session & Project Switchers
+
+![The session switcher, opened with Space Space](images/switcher.webp)
+
 - **Switch session (`<Leader> <Space>`)**: searches across all sessions in the Pi, ranked with **Waiting for you** (blocked on `ask` / `needs-you`) first, **Working** second, and **Recent sessions** third.
 - **Switch project, workstream or repo (`<Leader> w` or `<Leader> .`)**: fuzzy-searches all projects, workstreams, and tracked GitHub repositories across your Pi, sorted with active/waiting workstreams at the top.
 
@@ -35,6 +40,8 @@ Modal Vim editing in the composer, transcript keyboard navigation, agent request
 - **Scrolling & Message Jumping (`j` / `k`, `5j`, `Ctrl+d` / `Ctrl+u`, `gg` / `G`, `{` / `}`)**: scrolls whichever pane is currently focused (Chat transcript, Changes diff, Files viewer, Trail review); `{` and `}` jump to the previous/next message.
 - **Sidebar (`[data-coding-sidebar]`) & File Tree (`[data-files-rows]`)**: `j` / `k` / `gg` / `G` move between rows, `h` / `l` collapse/expand folders in the file tree, and `Enter` / `o` opens the focused item.
 - **Terminal (`TERMINAL` mode)**: every key goes to the shell except your Insert-mode leader (`Ctrl+Space`), `Ctrl+h/j/k/l` pane focus, and **`Ctrl+\ Ctrl+n`** (`gefersonhess.vim.leave-terminal`) which leaves the terminal back to Normal mode. A floating corner badge displays the current mode whenever no composer is visible or while inside the terminal.
+![Home-row jump hints on every link, chip and button](images/hints.webp)
+
 - **Home-row Jump Hints (`f` or `<Leader> o`)**: overlays prefix-free home-row badges on visible, unobstructed links, file chips, buttons, tabs, and menu items (automatically scoped to the active modal overlay when one is open).
 
 ### 6. Side-Pane Toggles

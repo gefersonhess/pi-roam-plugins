@@ -1,6 +1,7 @@
 # pi-roam-plugins
 
-Portable Pi Roam plugins by `@gefersonhess`.
+Portable Pi Roam plugins by `@gefersonhess`. See what each one does, with pictures, at
+**[gefersonhess.github.io/pi-roam-plugins](https://gefersonhess.github.io/pi-roam-plugins/)**.
 
 ![Workbench layout in Pi Roam](plugins/workbench/images/workbench.webp)
 
@@ -53,4 +54,4 @@ Every command and motion registered by `gefersonhess.vim` is a native Pi Roam `C
    - Click any command to record a new key or two-step chord (e.g. `space b`), or remove a default key.
    - Any `<Space> <key>` or `Ctrl+Space <key>` chord you bind to **any** Pi Roam command automatically appears in the Which-Key popup.
 2. **In `keybindings.json` (`~/.config/pi/server/default/keybindings.json`)**:
-   - See [`plugins/vim/README.md`](plugins/vim/README.md#configuring-keybindings) for a complete, ready-to-copy `keybindings.json` template covering session switching, tmux/Herdr pane splits & focus, tab navigation, side-pane toggles, and Annotate shortcuts.
+   - See [`plugins/vim/README.md`](plugins/vim/README.md#configuring-keybindings-preferences) for a complete, ready-to-copy `keybindings.json` template covering session switching, tmux/Herdr pane splits & focus, tab navigation, side-pane toggles, and Annotate shortcuts.
