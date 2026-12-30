@@ -2,21 +2,22 @@
 // person stops typing, and the file read again while nothing is unsaved, so a change made outside it (Neovim, an agent,
 // git, sync) shows. A save that finds the file changed merges the two by lines (`merge.ts`) and saves the result.
 // Without Use on the machine, or where the address doesn't say which machine shows the file, it is read only.
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Annotation, Compartment, EditorState, type Extension, Transaction } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { Text } from "@earendil-works/elanor-react";
 import { useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
-import { tags } from "@lezer/highlight";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
+import { Insertions } from "./insertions.tsx";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
+import type { TableHere } from "./tables.ts";
+import { TableBar, WordsBar } from "./toolbars.tsx";
+import { type Edit, isInCode } from "./typing.ts";
 import { whereIn } from "./where.ts";
+import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 
 /** How long the text stays unchanged before it is saved, in milliseconds. */
 const SAVE_AFTER = 800;
@@ -55,6 +56,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [status, setStatus] = useState<Status>({ kind: "saved" });
 	const [text, setText] = useState<{ readonly text: string; readonly writable: boolean } | undefined>(undefined);
 	const parent = useRef<HTMLDivElement>(null);
+	const box = useRef<HTMLDivElement>(null);
+	const [made, setMade] = useState<EditorView | undefined>(undefined);
+	const [shown, setShown] = useState<Shown | undefined>(undefined);
 	const view = useRef<EditorView | undefined>(undefined);
 	const base = useRef<Base | undefined>(undefined);
 	const busy = useRef(false);
@@ -184,25 +188,26 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				extensions: [
 					EditorState.lineSeparator.of("\n"),
 					WRITABLE.of(writableAs(text.writable)),
-					EditorView.lineWrapping,
-					history(),
-					keymap.of([
-						{
-							key: "Mod-s",
-							preventDefault: true,
-							run: () => {
-								schedule(0);
-								return true;
+					Prec.highest(
+						keymap.of([
+							{
+								key: "Mod-s",
+								preventDefault: true,
+								run: () => {
+									schedule(0);
+									return true;
+								},
 							},
-						},
-						indentWithTab,
-						...defaultKeymap,
-						...historyKeymap,
-					]),
-					markdown({ base: markdownLanguage }),
-					syntaxHighlighting(COLOURS),
-					THEME,
+						]),
+					),
+					WRITING,
 					EditorView.updateListener.of((update) => {
+						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
+							update.view.requestMeasure({
+								key: box,
+								read: (each) => (box.current === null ? undefined : shownIn(each, box.current)),
+								write: (next) => setShown(next),
+							});
 						if (!update.docChanged) return;
 						if (update.transactions.every((each) => each.annotation(FromFile) === true)) return;
 						setStatus({ kind: "unsaved" });
@@ -212,9 +217,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			}),
 		});
 		view.current = editor;
+		setMade(editor);
 		onStatus({ kind: "shown" });
 		return () => {
 			view.current = undefined;
+			setMade(undefined);
 			editor.destroy();
 			holder.remove();
 		};
@@ -254,7 +261,38 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
 			</div>
-			<div className={styles.text} ref={parent} />
+			<div className={styles.box} ref={box}>
+				<div className={styles.text} ref={parent} />
+				{made !== undefined && shown !== undefined && (
+					// biome-ignore lint/a11y/noStaticElementInteractions: a press here must leave the focus in the text
+					<div
+						className={styles.floating}
+						data-above={shown.isAbove || undefined}
+						data-kind={shown.help.kind}
+						onMouseDown={(event) => event.preventDefault()}
+						role="presentation"
+						style={{ insetBlockStart: shown.top }}
+					>
+						<span style={{ flexBasis: shown.left }} />
+						<div>
+							{shown.help.kind === "insertions" && (
+								<Insertions
+									from={shown.help.from}
+									onChoose={(edit: Edit) => {
+										setShown(undefined);
+										apply(made, edit);
+									}}
+									onClose={() => setShown(undefined)}
+									view={made}
+									words={shown.help.words}
+								/>
+							)}
+							{shown.help.kind === "table" && <TableBar here={shown.help.here} view={made} />}
+							{shown.help.kind === "words" && <WordsBar view={made} />}
+						</div>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -301,48 +339,56 @@ function shadowOf(element: HTMLElement): ShadowRoot {
 	return shadow;
 }
 
-/** The text's look: the page's fonts and colours, headings larger, code in the code face. */
-const THEME = EditorView.theme({
-	"&": {
-		color: "var(--semantic-color-text-primary)",
-		backgroundColor: "transparent",
-		fontFamily: "var(--semantic-font-family-ui, system-ui)",
-		fontSize: "15px",
-	},
-	"&.cm-focused": { outline: "none" },
-	".cm-content": {
-		fontFamily: "var(--semantic-font-family-ui, system-ui)",
-		lineHeight: "1.65",
-		padding: "16px 0 64px",
-		maxWidth: "760px",
-		margin: "0 auto",
-		caretColor: "var(--semantic-color-text-primary)",
-	},
-	".cm-line": { padding: "0 24px" },
-	".cm-cursor": { borderLeftColor: "var(--semantic-color-text-primary)" },
-	"&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": {
-		backgroundColor: "color-mix(in srgb, var(--semantic-color-text-link, #1f62d0) 22%, transparent)",
-	},
-});
+/** What `/` on a line of its own typed so far. */
+const INSERTED = /^\/([\p{L}\p{N} ]*)$/u;
 
-/** Markdown's parts: headings by level, emphasis, links, code and the marks around them quieter. */
-const COLOURS = HighlightStyle.define([
-	{ tag: tags.heading1, fontSize: "1.7em", fontWeight: "700", lineHeight: "1.3" },
-	{ tag: tags.heading2, fontSize: "1.35em", fontWeight: "700" },
-	{ tag: tags.heading3, fontSize: "1.15em", fontWeight: "700" },
-	{ tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "700" },
-	{ tag: tags.strong, fontWeight: "700" },
-	{ tag: tags.emphasis, fontStyle: "italic" },
-	{ tag: tags.strikethrough, textDecoration: "line-through" },
-	{ tag: [tags.link, tags.url], color: "var(--semantic-color-text-link, #1f62d0)" },
-	{
-		tag: tags.monospace,
-		fontFamily: "var(--semantic-font-family-code, ui-monospace, monospace)",
-		fontSize: "0.92em",
-	},
-	{
-		tag: [tags.processingInstruction, tags.meta, tags.contentSeparator],
-		color: "var(--semantic-color-text-secondary)",
-	},
-	{ tag: tags.quote, color: "var(--semantic-color-text-secondary)" },
-]);
+/** The room a toolbar needs above its text, and a menu below or above the caret. */
+const BAR_ROOM = 120;
+const MENU_ROOM = 320;
+
+/** What helps where the caret is: the `/` menu, a table's toolbar, or the selected words'. `at`: where it shows. */
+type Help = { readonly at: number } & (
+	| { readonly kind: "insertions"; readonly from: number; readonly words: string }
+	| { readonly kind: "table"; readonly here: TableHere }
+	| { readonly kind: "words" }
+);
+
+/** A help shown, and where in the editor's box. */
+type Shown = { readonly help: Help; readonly left: number; readonly top: number; readonly isAbove: boolean };
+
+/** The help for `state`'s selection, if any (Marginalia's Markdown field's rule, without its document links). */
+function helpIn(state: EditorState): Help | undefined {
+	if (state.readOnly) return undefined;
+	const { from, to, head, empty } = state.selection.main;
+	if (empty) {
+		const line = state.doc.lineAt(head);
+		const before = state.sliceDoc(line.from, head);
+		const inserted = head === line.to ? INSERTED.exec(before) : null;
+		if (inserted !== null && !isInCode(selectedIn(state)))
+			return { kind: "insertions", at: line.from, from: line.from, words: inserted[1] ?? "" };
+	}
+	const here = tableIn(state);
+	if (here !== undefined) return { kind: "table", at: here.from, here };
+	return state.sliceDoc(from, to).trim() === "" ? undefined : { kind: "words", at: from };
+}
+
+/** What to show, and where in `box`: a toolbar above its text, where it hides nothing being written. */
+function shownIn(view: EditorView, box: HTMLElement): Shown | undefined {
+	const help = view.hasFocus ? helpIn(view.state) : undefined;
+	if (help === undefined) return undefined;
+	const { left, top } = box.getBoundingClientRect();
+	const { from, to } = view.state.selection.main;
+	const above = view.coordsAtPos(help.at);
+	const below = view.coordsAtPos(help.kind === "words" ? to : help.kind === "table" ? from : help.at);
+	if (above === null || below === null) return undefined;
+	const viewport = window.visualViewport;
+	const offsetTop = viewport?.offsetTop ?? 0;
+	const height = viewport?.height ?? window.innerHeight;
+	const isBar = help.kind === "table" || help.kind === "words";
+	const isTouch = matchMedia("(pointer: coarse)").matches;
+	const isAbove = isBar
+		? above.top > BAR_ROOM && !(help.kind === "words" && isTouch)
+		: offsetTop + height - below.bottom < MENU_ROOM && above.top - offsetTop > MENU_ROOM;
+	const at = isAbove ? above : below;
+	return { help, left: Math.max(0, at.left - left), top: (isAbove ? at.top : at.bottom) - top, isAbove };
+}
