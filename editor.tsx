@@ -47,6 +47,9 @@ import { checkboxToggled, linkAt, stampAt } from "./note-edits.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
 import { FoldOnOpen, type KeyMode, VimMode, VimRc } from "./preferences.ts";
+import { frontmatterOf } from "./properties.ts";
+import { PropertiesTable } from "./properties-table.tsx";
+import { PROPERTIES } from "./properties-view.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
@@ -284,6 +287,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			root: shadow,
 			state: EditorState.create({
 				doc: text.text,
+				// The cursor starts below the frontmatter: there its properties show as a table, not as YAML.
+				selection: { anchor: frontmatterOf(text.text)?.body ?? 0 },
 				extensions: [
 					EditorState.lineSeparator.of("\n"),
 					// Vim first and highest: in Normal mode its keys come before the typing help's.
@@ -312,6 +317,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						]),
 					),
 					WRITING,
+					PROPERTIES,
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
 							update.view.requestMeasure({
@@ -696,6 +702,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: in Read the preview holds the focus, and its keys
 					tabIndex={0}
 				>
+					<PropertiesTable markdown={shownText} />
 					<Markdown text={read} />
 				</article>
 			</div>
