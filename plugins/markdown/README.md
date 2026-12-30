@@ -13,7 +13,7 @@ files.
   Copy for Jira.
 - **Typing help** (from Marginalia): `/` on an empty line inserts tables, lists, diagrams and more; toolbars for
   selected words and tables; Tab between cells; Cmd+B, I, K.
-- **Frontmatter as properties**, a table in the text and above the preview; the YAML shows while the cursor is in it.
+- **Frontmatter as properties**, a table in the text and above the preview; the YAML shows while the cursor is in it. In the text the values edit in place (a choice for status and priority, chips for lists, a checkbox, a date, words), each edit changing only that value's YAML; press a key to edit the YAML.
 - **Outline** (moves sections), **find and replace** (Cmd+F), **fold on open**, folds shared with the preview.
 - **Links.** `[[` picks a note of the vault, or a session, place or thing of Pi (`/at/w/<id>`, no host). `gd` follows
   the link under the cursor: notes as Obsidian finds them, Pi links here, web addresses in a new tab.

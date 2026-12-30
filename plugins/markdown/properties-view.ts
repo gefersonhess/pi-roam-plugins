@@ -1,9 +1,16 @@
 // The frontmatter in the editor: drawn as a table of properties while the cursor is elsewhere, as its YAML lines while
 // the cursor or the selection is in it. Only how it is drawn changes, never the text. Folds don't start in it.
 import { foldEffect } from "@codemirror/language";
-import { EditorState, type Extension, type Range, StateField, Transaction } from "@codemirror/state";
+import { EditorState, type Extension, Facet, type Range, StateField, Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { type Frontmatter, frontmatterOf, isChip, type Property, propertiesOf, toneOf } from "./properties.ts";
+import { type Editing, editingsOf } from "./property-edits.ts";
+import { ENGLISH, FIELD, type FieldContext, type FieldWords, fieldFor } from "./property-fields.ts";
+
+/** The words of the table's fields: the editor gives its own messages. */
+export const PROPERTY_WORDS = Facet.define<FieldWords, FieldWords>({
+	combine: (given) => given[0] ?? ENGLISH,
+});
 
 /** How far into the text a frontmatter is looked for: a longer one shows as its YAML. */
 const LOOKS_AT = 65536;
@@ -33,8 +40,18 @@ function isSelectedIn(state: EditorState, from: number, to: number): boolean {
 	return state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 }
 
-/** The table of `properties`, its rows pressed to edit their lines (`onPress` with the line's start). */
-export function propertiesTable(properties: readonly Property[], onPress?: (at: number) => void): HTMLElement {
+/** What the table needs to edit values in place: how each is edited, and how to make an edit. */
+export type Editable = FieldContext & { readonly editings: ReadonlyMap<string, Editing> };
+
+/**
+ * The table of `properties`, its keys pressed to edit their lines as YAML (`onPress` with the line's start); with
+ * `editable`, values that can be are edited in place.
+ */
+export function propertiesTable(
+	properties: readonly Property[],
+	onPress?: (at: number) => void,
+	editable?: Editable,
+): HTMLElement {
 	const table = document.createElement("div");
 	table.className = "md-properties";
 	for (const { key, value, at } of properties) {
@@ -44,9 +61,11 @@ export function propertiesTable(properties: readonly Property[], onPress?: (at: 
 		const name = document.createElement("span");
 		name.className = "md-property-key";
 		name.textContent = key;
-		name.title = key;
+		name.title = editable === undefined ? key : `${key}: ${editable.words.editYaml}`;
 		const shown = document.createElement("span");
 		shown.className = "md-property-value";
+		const editing = editable?.editings.get(key);
+		const field = editing === undefined || editable === undefined ? undefined : fieldFor(key, editing, editable);
 		const chip = (words: string) => {
 			const each = document.createElement("span");
 			each.className = "md-chip";
@@ -54,7 +73,10 @@ export function propertiesTable(properties: readonly Property[], onPress?: (at: 
 			each.textContent = words;
 			return each;
 		};
-		if (value.kind === "list") shown.append(...value.items.map(chip));
+		if (field !== undefined) {
+			row.dataset.editable = "";
+			shown.append(field);
+		} else if (value.kind === "list") shown.append(...value.items.map(chip));
 		else if (value.kind === "text" && isChip(key)) shown.append(chip(value.text));
 		else if (value.kind === "text") shown.textContent = value.text;
 		row.append(name, shown);
@@ -63,34 +85,83 @@ export function propertiesTable(properties: readonly Property[], onPress?: (at: 
 	if (onPress !== undefined)
 		table.addEventListener("mousedown", (event) => {
 			if (event.button !== 0) return;
+			const target = event.target instanceof Element ? event.target : null;
+			// The fields take their own presses.
+			if (target?.closest(`[${FIELD}]`)) return;
 			event.preventDefault();
-			const row = event.target instanceof Element ? event.target.closest<HTMLElement>(".md-property") : null;
+			const row = target?.closest<HTMLElement>(".md-property");
+			// Beside an edited value, a press does nothing: its key opens the YAML.
+			if (row?.dataset.editable !== undefined && target?.closest(".md-property-key") === null) return;
 			onPress(Number(row?.dataset.at ?? properties[0]?.at ?? 0));
 		});
 	return table;
 }
 
+/** The key of the list whose field takes the focus when the table is next drawn: after Enter adds an item. */
+let refocus: string | undefined;
+
 class PropertiesWidget extends WidgetType {
 	readonly frontmatter: Frontmatter;
 	readonly properties: readonly Property[];
-	constructor(frontmatter: Frontmatter, properties: readonly Property[]) {
+	readonly readOnly: boolean;
+	constructor(frontmatter: Frontmatter, properties: readonly Property[], readOnly: boolean) {
 		super();
 		this.frontmatter = frontmatter;
 		this.properties = properties;
+		this.readOnly = readOnly;
 	}
 	override eq(other: PropertiesWidget): boolean {
-		return other.frontmatter.yaml === this.frontmatter.yaml && other.frontmatter.start === this.frontmatter.start;
+		return (
+			other.frontmatter.yaml === this.frontmatter.yaml &&
+			other.frontmatter.start === this.frontmatter.start &&
+			other.readOnly === this.readOnly
+		);
 	}
 	override toDOM(view: EditorView): HTMLElement {
-		// A press puts the cursor at the start of its row's line: the YAML then shows, to be edited as text.
-		return propertiesTable(this.properties, (at) => {
-			view.focus();
-			view.dispatch({ selection: { anchor: Math.min(at, view.state.doc.length) }, scrollIntoView: true });
-		});
+		// A press on a key puts the cursor at the start of its line: the YAML then shows, to be edited as text.
+		const table = propertiesTable(
+			this.properties,
+			(at) => {
+				view.focus();
+				view.dispatch({ selection: { anchor: Math.min(at, view.state.doc.length) }, scrollIntoView: true });
+			},
+			this.readOnly ? undefined : editableIn(view, this.frontmatter),
+		);
+		const wanted = refocus;
+		refocus = undefined;
+		if (wanted !== undefined)
+			queueMicrotask(() =>
+				table.querySelector<HTMLElement>(`[data-adds="${CSS.escape(wanted)}"]`)?.focus({ preventScroll: true }),
+			);
+		return table;
+	}
+	/** Presses and keys in the table are its own: CodeMirror and Vim leave them to the fields. */
+	override ignoreEvent(): boolean {
+		return true;
 	}
 	override get estimatedHeight(): number {
 		return this.properties.length * 26 + 12;
 	}
+}
+
+/** How the table edits `frontmatter`'s values in `view`: each edit made on the YAML as it is then, one undo step. */
+function editableIn(view: EditorView, frontmatter: Frontmatter): Editable {
+	return {
+		editings: editingsOf(frontmatter.yaml),
+		words: view.state.facet(PROPERTY_WORDS),
+		edit: (edit, list) => {
+			const now = frontmatterIn(view.state);
+			if (now === undefined || view.state.readOnly) return;
+			const change = edit(now.yaml);
+			if (change === undefined) return;
+			refocus = list;
+			view.dispatch({
+				changes: { from: now.start + change.from, to: now.start + change.to, insert: change.insert },
+				userEvent: "input.property",
+			});
+			refocus = undefined;
+		},
+	};
 }
 
 /** How `state` draws its frontmatter: the table, or its YAML lines marked to look quiet. */
@@ -100,10 +171,10 @@ function drawnIn(state: EditorState): DecorationSet {
 	const properties = propertiesIn(frontmatter);
 	if (properties !== undefined && properties.length > 0 && !isSelectedIn(state, frontmatter.from, frontmatter.to))
 		return Decoration.set(
-			Decoration.replace({ widget: new PropertiesWidget(frontmatter, properties), block: true }).range(
-				frontmatter.from,
-				frontmatter.to,
-			),
+			Decoration.replace({
+				widget: new PropertiesWidget(frontmatter, properties, state.readOnly),
+				block: true,
+			}).range(frontmatter.from, frontmatter.to),
 		);
 	const lines: Range<Decoration>[] = [];
 	const last = state.doc.lineAt(frontmatter.to).number;
@@ -117,7 +188,9 @@ const RAW = Decoration.line({ class: "md-frontmatter" });
 const DRAWN = StateField.define<DecorationSet>({
 	create: drawnIn,
 	update: (drawn, transaction) =>
-		transaction.docChanged || transaction.selection ? drawnIn(transaction.state) : drawn,
+		transaction.docChanged || transaction.selection || transaction.startState.readOnly !== transaction.state.readOnly
+			? drawnIn(transaction.state)
+			: drawn,
 	provide: (field) => EditorView.decorations.from(field),
 });
 
@@ -199,6 +272,54 @@ const LOOKS = EditorView.theme({
 		color: "var(--semantic-color-text-on-secondary-fill-information)",
 	},
 	'.md-chip[data-tone="quiet"]': { color: "var(--semantic-color-text-secondary)" },
+	// The fields that edit a value in place look like the value until they are used.
+	".md-property[data-editable] > .md-property-key": { cursor: "pointer" },
+	".md-property[data-editable] > .md-property-key:hover": { color: "var(--semantic-color-text-link)" },
+	".md-field": {
+		font: "inherit",
+		color: "inherit",
+		background: "transparent",
+		border: "1px solid transparent",
+		borderRadius: "4px",
+		padding: "0 4px",
+		margin: "0 0 0 -5px",
+		minWidth: "0",
+		outline: "none",
+	},
+	".md-field:hover": { borderColor: "var(--semantic-color-border-edge)" },
+	".md-field:focus": {
+		borderColor: "var(--semantic-color-text-link)",
+		backgroundColor: "var(--semantic-color-background-canvas)",
+	},
+	".md-field-text": { flex: "1 1 auto", width: "100%" },
+	".md-field-date": { colorScheme: "light dark" },
+	".md-field-check": { margin: "0", accentColor: "var(--semantic-color-text-link)", cursor: "pointer" },
+	".md-field-choice": {
+		font: "inherit",
+		border: "none",
+		appearance: "none",
+		cursor: "pointer",
+		outline: "none",
+	},
+	".md-field-choice:focus-visible": { boxShadow: "0 0 0 1px var(--semantic-color-text-link)" },
+	".md-field-list": { display: "flex", flexWrap: "wrap", gap: "4px", alignItems: "center", flex: "1 1 auto" },
+	".md-field-list > .md-chip": { display: "inline-flex", alignItems: "center", gap: "2px", paddingInlineEnd: "2px" },
+	".md-chip-remove": {
+		font: "inherit",
+		color: "var(--semantic-color-text-secondary)",
+		background: "none",
+		border: "none",
+		borderRadius: "999px",
+		padding: "0 4px",
+		lineHeight: "1",
+		cursor: "pointer",
+	},
+	".md-chip-remove:hover": {
+		color: "var(--semantic-color-text-primary)",
+		backgroundColor: "var(--semantic-color-background-fill-ghost-neutral-hover)",
+	},
+	".md-field-add": { flex: "1 1 4rem", width: "4rem", margin: "0" },
+	".md-field-add::placeholder": { color: "var(--semantic-color-text-secondary)", opacity: "0.6" },
 	// Markdown reads the YAML's lines as a heading: as YAML they look plain.
 	".cm-line.md-frontmatter, .cm-line.md-frontmatter *": {
 		color: "var(--semantic-color-text-secondary)",

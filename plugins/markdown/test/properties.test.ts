@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { codeFolding, foldable, foldEffect, foldedRanges } from "@codemirror/language";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { frontmatterOf, isChip, propertiesOf, toneOf } from "../properties.ts";
 import { PROPERTIES } from "../properties-view.ts";
@@ -149,4 +149,26 @@ test("folds don't start in the frontmatter", () => {
 		ranges.push(from);
 	});
 	assert.deepEqual(ranges, [below.from]);
+});
+
+test("the table is drawn again, not editable, when the editor turns read only", () => {
+	const writable = new Compartment();
+	const state = EditorState.create({
+		doc: note,
+		selection: { anchor: note.length },
+		extensions: [markdown({ base: markdownLanguage }), PROPERTIES, writable.of(EditorState.readOnly.of(false))],
+	});
+	const readOnlyOf = (each: EditorState) => {
+		const found: unknown[] = [];
+		for (const source of each.facet(EditorView.decorations))
+			if (typeof source !== "function")
+				source.between(0, each.doc.length, (_from, _to, decoration) => {
+					if (decoration.spec.block === true)
+						found.push((decoration.spec.widget as { readOnly: boolean }).readOnly);
+				});
+		return found;
+	};
+	assert.deepEqual(readOnlyOf(state), [false]);
+	const turned = state.update({ effects: writable.reconfigure(EditorState.readOnly.of(true)) }).state;
+	assert.deepEqual(readOnlyOf(turned), [true]);
 });

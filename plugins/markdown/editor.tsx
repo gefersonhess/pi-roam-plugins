@@ -65,7 +65,7 @@ import {
 } from "./preferences.ts";
 import { frontmatterOf } from "./properties.ts";
 import { PropertiesTable } from "./properties-table.tsx";
-import { PROPERTIES } from "./properties-view.ts";
+import { PROPERTIES, PROPERTY_WORDS } from "./properties-view.ts";
 import { type ProseTitles, proseChecks } from "./prose-view.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
@@ -368,6 +368,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					MATH,
 					PROSE.of(proseNow.current),
 					PROPERTIES,
+					PROPERTY_WORDS.of({
+						editYaml: t("propertyEditYaml"),
+						addItem: t("propertyAdd"),
+						removeItem: (item) => t("propertyRemove", item),
+					}),
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
 							update.view.requestMeasure({
