@@ -664,6 +664,15 @@ function VimPageHold() {
 			if (active?.closest('[data-key-field], [data-keys-search="keys"]') != null) {
 				return;
 			}
+			// 0b. An element that owns its keys (`data-keys-own`: an editor with its own Vim) keeps every key, but the
+			// Insert-mode Leader chord (Ctrl+Space by default) and the key after it: that Leader works everywhere.
+			if (
+				active?.closest("[data-keys-own]") != null &&
+				!leaderPending &&
+				!(matchesInsertLeader(event, insertLeaderKey) && !event.repeat)
+			) {
+				return;
+			}
 
 			// 1. Jump hints active: filter or activate hint badge.
 			if (hints !== null) {
