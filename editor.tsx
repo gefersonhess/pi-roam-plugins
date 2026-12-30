@@ -408,12 +408,16 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			setStatus({ kind: "said", text: t("noLink") });
 			return;
 		}
+		// A link to a place or thing of a Pi (`/at/w/<id>`, here or written with any host): opened here.
+		const pi = targetOf(/^[a-z][a-z0-9+.-]*:/i.test(link) ? new URL(link).pathname : link);
+		if (pi !== undefined) {
+			links.open(pi);
+			return;
+		}
 		if (/^[a-z][a-z0-9+.-]*:/i.test(link)) {
 			// A link to this Pi (a session, a place, a thing) opens here; any other in a new tab.
 			const url = new URL(link);
-			const target = url.origin === window.location.origin ? targetOf(url.pathname) : undefined;
-			if (target !== undefined) links.open(target);
-			else if (url.origin === window.location.origin) navigate(`${url.pathname}${url.search}`);
+			if (url.origin === window.location.origin) navigate(`${url.pathname}${url.search}`);
 			else window.open(link, "_blank", "noopener");
 			return;
 		}
@@ -551,7 +555,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	};
 
 	return (
-		<div className={styles.editor} data-markdown-editor="">
+		// `data-key-field`: page plugins that take plain keys (the Vim plugin) leave every key here to the editor.
+		<div className={styles.editor} data-key-field="" data-markdown-editor="">
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
 				<span className={styles.outline} ref={outlineBox}>

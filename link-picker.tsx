@@ -1,5 +1,6 @@
 // What `[[` offers: the vault's notes (written as Obsidian's `[[path]]`), and Pi's own sessions, places and things (each a
-// Markdown link to its address in this Pi, which `gd` opens here and any other app opens in a browser). Pi's come
+// Markdown link to its address in this Pi, `/at/w/<id>`, without the host: it holds while the Pi's host or port
+// changes, and `gd` opens it here). Pi's come
 // from the `@` list's own sources (`MentionTypes`), asked as Cmd+K asks them: across the whole Pi.
 import type { EditorView } from "@codemirror/view";
 import type { JsonValue, WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -94,7 +95,9 @@ export function LinkPicker({ view, words, workspace, notes, onChoose, onClose }:
 			.flatMap((item: SourceItem<JsonValue>) => {
 				const opened = entry.page.open?.(item.subject, item.label, { workspace });
 				if (opened?.kind !== "target") return [];
-				const href = new URL(links.href(opened.target, opened.to), window.location.href).href;
+				// Its address in this Pi without the host: the ids never change, the host and port may.
+				const url = new URL(links.href(opened.target, opened.to), window.location.href);
+				const href = url.pathname;
 				const label = item.label.replace(/[[\]]/g, "");
 				const key = `${entry.type.name}:${item.key}`;
 				return [{ key, label, hint: group, text: `[${label}](${href})`, score: item.score }];
