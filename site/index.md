@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Pi Roam plugins by gefersonhess
+title: Pi Roam plugins
 titleTemplate: false
 ---
 

@@ -51,13 +51,15 @@ const groups = [
 ];
 
 export default defineConfig({
-	title: "Pi Roam plugins by gefersonhess",
+	title: "Pi Roam plugins",
 	description: "Vim, Workbench, Markdown, LSP and GitHub plugins for Pi Roam: what each does, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
 	rewrites: pageOf,
-	markdown: { config: linksAsOnGitHub, theme: { light: "solarized-light", dark: "solarized-dark" } },
+	markdown: { config: linksAsOnGitHub, theme: "github-light-high-contrast" },
+	// E-ink paper theme: one light look, no dark mode.
+	appearance: false,
 	cleanUrls: true,
 	themeConfig: {
 		nav: [{ text: "Install", link: "/install#installation" }],

@@ -51,22 +51,24 @@ on every push to `main` that touches Markdown, `plugins/*/images/**` or `site/**
 - A change people can see needs new pictures: update the shots script and run it again.
 - Every picture has `alt` text saying what it shows.
 
-## Site theme: Solarized Light
+## Site theme: E-ink / paper
 
-The site uses the Solarized Light palette, in `site/.vitepress/theme/style.css` through VitePress's CSS variables
-(`--vp-c-bg`, `--vp-c-text-*`, `--vp-c-brand-*`, `--vp-code-*`, …). Don't hard-code colours elsewhere.
+The site looks like print on paper: matte, monochrome, high contrast, no motion. It lives in
+`site/.vitepress/theme/style.css`, mapped onto VitePress's CSS variables (`--vp-c-bg`, `--vp-c-text-*`,
+`--vp-c-brand-*`, `--vp-code-*`, …). Don't hard-code colours elsewhere.
 
-| Role | Solarized | Hex |
+| Role | Variable | Hex |
 | :--- | :--- | :--- |
-| Background | base3 | `#fdf6e3` |
-| Soft background (sidebar, code, cards) | base2 | `#eee8d5` |
-| Body text | base00 | `#657b83` |
-| Headings, strong text | base01 | `#586e75` |
-| Muted text, dividers | base1 | `#93a1a1` |
-| Brand, links | blue | `#268bd2` |
-| Accents | cyan `#2aa198`, green `#859900`, yellow `#b58900`, orange `#cb4b16`, red `#dc322f`, magenta `#d33682`, violet `#6c71c4` | |
+| Background | `--paper` | `#FDFBF7` |
+| Soft background (code, search) | `--paper-alt` | `#F5F5F5` |
+| Text, headings, links, frames | `--ink` | `#1A1A1A` |
+| Muted text | `--ink-soft` | `#4A4A4A` |
+| Highlighter (search hits, selection, `mark`) | `--highlight` | `#FFFF00` |
 
-Dark mode, if kept, uses Solarized Dark (base03 `#002b36` background, base0 `#839496` text) with the same accents.
+- No transitions or animations; state changes swap instantly. A faint paper grain (under 3% opacity) sits on `body`.
+- Links are ink and underlined, never told apart by colour alone. Focus shows a 2px ink outline.
+- Yellow is a background only, never text. Muted text stays `--ink-soft` or darker (WCAG AA).
+- Light only: `appearance: false` in `config.ts`, no dark mode.
 
 ## Docs and git
 
