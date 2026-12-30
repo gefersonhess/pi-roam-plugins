@@ -6,6 +6,8 @@
 import { codeFolding, foldAll, foldEffect, toggleFold, unfoldAll, unfoldEffect } from "@codemirror/language";
 import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
+// GitHub's tags in the preview (`<details>`, `<summary>`, `<kbd>`…): the notes are the person's own, as on GitHub.
+import { githubTags } from "@earendil-works/elanor-markdown/core";
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -706,7 +708,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					tabIndex={0}
 				>
 					<PropertiesTable markdown={shownText} />
-					<Markdown components={PREVIEW_COMPONENTS} text={read} />
+					<Markdown allowedTags={githubTags} components={PREVIEW_COMPONENTS} text={read} />
 				</article>
 			</div>
 		</div>
