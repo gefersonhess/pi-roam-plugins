@@ -1,6 +1,6 @@
 // Settings face for `GithubConfigKind` (`gefersonhess.github.config`):
 // - Lists configured GitHub hosts with auth source (Env var vs Vault PAT) and live rate-limit status.
-// - Supports adding/editing any host (github.com, github.concur.com, github.tools.sap, etc.),
+// - Supports adding/editing any host (github.com, ghe.example.com, github.example.org, etc.),
 //   sealing/clearing a Vault PAT, removing a host, and testing connectivity.
 
 import { Button, Input, Stack, Text } from "@earendil-works/elanor-react";
@@ -41,9 +41,9 @@ export function GithubSettings({
 	const { hosts } = held.data;
 	const edit = readOnly ? undefined : held.can.edit;
 
-	const [hostInput, setHostInput] = useState("github.concur.com");
+	const [hostInput, setHostInput] = useState("");
 	const [authMode, setAuthMode] = useState<HostAuthMode>("env");
-	const [envVarInput, setEnvVarInput] = useState("MENE_GITHUB_TOKEN");
+	const [envVarInput, setEnvVarInput] = useState("GH_ENTERPRISE_TOKEN");
 	const [defaultOrgInput, setDefaultOrgInput] = useState("");
 	const [patInput, setPatInput] = useState("");
 	const [notice, setNotice] = useState<string | null>(null);
@@ -122,7 +122,7 @@ export function GithubSettings({
 				<div className={styles["sectionHead"]}>
 					<span>Configured GitHub hosts ({hosts.length})</span>
 				</div>
-				<Text>Shared by Mene and Zane. Tokens remain server-only behind contract.server.ts.</Text>
+				<Text>Shared with other plugins. Tokens remain server-only behind contract.server.ts.</Text>
 
 				{notice ? <Text data-github-notice="">{notice}</Text> : null}
 				<ErrorLine text={action.error} />
@@ -186,7 +186,7 @@ export function GithubSettings({
 						<Input
 							data-github-host-input=""
 							onValueChange={setHostInput}
-							placeholder="github.com, github.concur.com, github.tools.sap"
+							placeholder="github.com, ghe.example.com, github.example.org"
 							value={hostInput}
 						/>
 						<div className={styles["actions"]}>
@@ -206,13 +206,13 @@ export function GithubSettings({
 						<Input
 							data-github-env-input=""
 							onValueChange={setEnvVarInput}
-							placeholder="Environment variable name (e.g. MENE_GITHUB_TOKEN)"
+							placeholder="Environment variable name (e.g. GH_ENTERPRISE_TOKEN)"
 							value={envVarInput}
 						/>
 						<Input
 							data-github-org-input=""
 							onValueChange={setDefaultOrgInput}
-							placeholder="Default org (optional, e.g. strat)"
+							placeholder="Default org (optional, e.g. acme)"
 							value={defaultOrgInput}
 						/>
 						<div className={styles["actions"]}>

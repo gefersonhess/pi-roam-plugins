@@ -1,6 +1,5 @@
 // Zero-dependency legacy TOML & `node:sqlite` (`DatabaseSync`) helpers.
-// Used by `gefersonhess.zane` (`zane.toml` / `~/.zane/state.db`) and
-// `gefersonhess.mene` (`mene.toml` / `~/.mene/*.db`).
+// For plugins that import an older tool's TOML config and SQLite state.
 
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -78,7 +77,7 @@ export interface ParsedTomlDocument {
 
 /**
  * Lightweight, zero-dependency TOML parser covering `[section]` and `[[array.of.tables]]`
- * with single-line key=value entries and multi-line `[ ... ]` arrays (such as `mene.toml` and `zane.toml`).
+ * with single-line key=value entries and multi-line `[ ... ]` arrays.
  */
 export function parseTomlDocument(content: string): ParsedTomlDocument {
 	const tables: Record<string, Record<string, string>> = {};

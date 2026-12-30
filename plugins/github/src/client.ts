@@ -53,12 +53,12 @@ export function normalizeHost(raw: string): string {
 		.toLowerCase();
 }
 
-/** Validates a hostname such as `github.com` or `github.concur.com`. */
+/** Validates a hostname such as `github.com` or `ghe.example.com`. */
 export function isValidHost(host: string): boolean {
 	return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(host);
 }
 
-/** Parses `"github.concur.com/org/repo"` (or with `https://` / `.git`) into host/owner/name. */
+/** Parses `"ghe.example.com/org/repo"` (or with `https://` / `.git`) into host/owner/name. */
 export function parseRepoUrl(repoStr: string): RepoRef {
 	const cleaned = repoStr
 		.trim()

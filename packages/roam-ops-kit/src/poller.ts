@@ -1,5 +1,5 @@
 // Shared background poller status schema, human-readable summaries, and relative timestamps.
-// Used by `gefersonhess.mene`, `gefersonhess.zane`, and `gefersonhess.github`.
+// Used by operations plugins such as `gefersonhess.github`.
 
 import { int, obj, oneOf, opt, type Static, str } from "@earendil-works/pi-roam/v1";
 
@@ -62,7 +62,7 @@ export function pollerWords(
 	return { text: `Checked ${repos}${when} · ${what}`, tone: "pass" };
 }
 
-/** Shortens "github.concur.com/strat/kms-lite" -> "strat/kms-lite". */
+/** Shortens "ghe.example.com/acme/widgets" -> "acme/widgets". */
 export function shortRepo(repo: string): string {
 	const cleaned = repo
 		.replace(/^https?:\/\//, "")

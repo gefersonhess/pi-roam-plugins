@@ -1,4 +1,4 @@
-// Shared Pi Roam run-conversation lifecycle policies extracted from `gefersonhess.zane`:
+// Shared Pi Roam run-conversation lifecycle policies:
 // - Reuse existing run conversation on retry when still alive; mint a fresh session otherwise.
 // - Auto-archive finished/skipped/discarded run sessions once their turn completes or exceeds busy cap.
 // - Seed an interactive debugging conversation (`startConversation`) for runs that have no session yet.

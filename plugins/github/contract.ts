@@ -71,8 +71,6 @@ export const GithubConfigInput = obj({
 export type GithubConfigInput = Static<typeof GithubConfigInput>;
 
 export const DEFAULT_GITHUB_HOSTS: readonly Static<typeof SeedHostInput>[] = [
-	{ host: "github.concur.com", authMode: "env", envVar: "MENE_GITHUB_TOKEN" },
-	{ host: "github.tools.sap", authMode: "env", envVar: "SAP_GITHUB_TOKEN" },
 	{ host: "github.com", authMode: "env", envVar: "GITHUB_TOKEN" },
 ];
 

@@ -9,8 +9,8 @@ test("headings, bold, italic, monospace and links", () => {
 		"**At risk:** least *privilege* for `kms_iam_user`",
 	);
 	assert.equal(
-		inline("PR [strat/kms-lite#1626|https://x.example/pull/1626] and [https://a.example]"),
-		"PR [strat/kms-lite#1626](https://x.example/pull/1626) and <https://a.example>",
+		inline("PR [acme/widgets#1626|https://x.example/pull/1626] and [https://a.example]"),
+		"PR [acme/widgets#1626](https://x.example/pull/1626) and <https://a.example>",
 	);
 	assert.equal(inline("{{a*b*c}} stays"), "`a*b*c` stays");
 	assert.equal(inline("kms-lite and -gone- here"), "kms-lite and ~~gone~~ here");

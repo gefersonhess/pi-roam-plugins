@@ -1,7 +1,7 @@
 {
 	"name": "@gefersonhess/roam-ops-kit",
 	"version": "0.1.0",
-	"description": "Shared stateless ESM helpers for Pi Roam operations plugins (gefersonhess.mene, gefersonhess.zane, gefersonhess.github).",
+	"description": "Shared stateless ESM helpers for Pi Roam operations plugins.",
 	"license": "MIT",
 	"type": "module",
 	"exports": {

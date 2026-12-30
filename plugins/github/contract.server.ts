@@ -1,4 +1,4 @@
-// Server-only API of `gefersonhess.github` for sibling plugins (`gefersonhess.mene`, `gefersonhess.zane`).
+// Server-only API of `gefersonhess.github` for other plugins.
 // Raw tokens are resolved strictly on the server host and never serialized to web or worker facets.
 
 import { method, nul, obj, oneOf, opt, str, ThingId, union } from "@earendil-works/pi-roam/v1";
@@ -12,7 +12,7 @@ export const ResolvedHostAuth = obj({
 
 /**
  * Server-only local contract served by `gefersonhess.github`.
- * Callers pass a hostname (e.g. `"github.concur.com"` or `"github.com"`) and an optional `configThing` id
+ * Callers pass a hostname (e.g. `"ghe.example.com"` or `"github.com"`) and an optional `configThing` id
  * (omit to use the seeded Global `GithubConfigKind`).
  */
 export const GithubTokenService = githubPlugin.local("token-service", {

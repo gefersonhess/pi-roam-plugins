@@ -13,15 +13,15 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 describe("GitHubClient helpers", () => {
 	it("normalizes hosts and computes REST v3 base URLs for github.com and enterprise hosts", () => {
-		assert.equal(normalizeHost("https://GitHub.Concur.com/"), "github.concur.com");
-		assert.equal(isValidHost("github.concur.com"), true);
+		assert.equal(normalizeHost("https://GHE.Example.com/"), "ghe.example.com");
+		assert.equal(isValidHost("ghe.example.com"), true);
 		assert.equal(isValidHost("not a host"), false);
 		assert.equal(apiBaseUrl("github.com"), "https://api.github.com");
-		assert.equal(apiBaseUrl("github.concur.com"), "https://github.concur.com/api/v3");
-		assert.deepEqual(parseRepoUrl("https://github.tools.sap/I859511/mene.git"), {
-			host: "github.tools.sap",
-			owner: "I859511",
-			name: "mene",
+		assert.equal(apiBaseUrl("ghe.example.com"), "https://ghe.example.com/api/v3");
+		assert.deepEqual(parseRepoUrl("https://github.example.org/octocat/demo.git"), {
+			host: "github.example.org",
+			owner: "octocat",
+			name: "demo",
 		});
 	});
 
@@ -30,7 +30,7 @@ describe("GitHubClient helpers", () => {
 		const fakeFetch = (async () => {
 			calls += 1;
 			if (calls === 1) return new Response("unavailable", { status: 503 });
-			return new Response(JSON.stringify({ login: "mene-serviceuser" }), {
+			return new Response(JSON.stringify({ login: "ci-bot" }), {
 				status: 200,
 				headers: {
 					"content-type": "application/json",
@@ -41,10 +41,10 @@ describe("GitHubClient helpers", () => {
 			});
 		}) as unknown as typeof fetch;
 
-		const client = new GitHubClient("tok", "github.concur.com", { fetchImpl: fakeFetch, retryDelayMs: 1 });
+		const client = new GitHubClient("tok", "ghe.example.com", { fetchImpl: fakeFetch, retryDelayMs: 1 });
 		const verified = await client.verifyAndRateLimit();
 		assert.equal(calls, 2);
-		assert.equal(verified.login, "mene-serviceuser");
+		assert.equal(verified.login, "ci-bot");
 		assert.equal(verified.remaining, 4812);
 		assert.equal(verified.limit, 5000);
 	});
@@ -56,8 +56,8 @@ describe("gefersonhess.github server", () => {
 			const headers = init?.headers as Record<string, string> | undefined;
 			const auth = headers?.["Authorization"] ?? "";
 			const target = String(url);
-			if (target.startsWith("https://github.concur.com/api/v3/user") && auth === "token env-concur-tok") {
-				return new Response(JSON.stringify({ login: "mene-serviceuser" }), {
+			if (target.startsWith("https://ghe.example.com/api/v3/user") && auth === "token env-ghe-tok") {
+				return new Response(JSON.stringify({ login: "ci-bot" }), {
 					status: 200,
 					headers: {
 						"content-type": "application/json",
@@ -67,8 +67,8 @@ describe("gefersonhess.github server", () => {
 					},
 				});
 			}
-			if (target.startsWith("https://github.tools.sap/api/v3/user") && auth === "token vault-sap-pat") {
-				return new Response(JSON.stringify({ login: "I859511" }), {
+			if (target.startsWith("https://github.example.org/api/v3/user") && auth === "token vault-pat") {
+				return new Response(JSON.stringify({ login: "octocat" }), {
 					status: 200,
 					headers: {
 						"content-type": "application/json",
@@ -130,7 +130,7 @@ describe("gefersonhess.github server", () => {
 				server: createGithubServerFacet({
 					fetchImpl: fakeFetch,
 					retryDelayMs: 1,
-					env: { MENE_GITHUB_TOKEN: "env-concur-tok" },
+					env: { GH_ENTERPRISE_TOKEN: "env-ghe-tok" },
 				}),
 			},
 			GithubConfigKind,
@@ -148,25 +148,28 @@ describe("gefersonhess.github server", () => {
 			await k.role(projectWs, cfgThing, { kind: "person", person: editorUser.person }, "editor");
 
 			await k.holding(editorUser, projectWs, cfgThing, async (ref, ctx) => {
-				const initial = await until(ref.hosts!, (rows) => rows.length >= 3, within("seeded hosts", ctx));
-				assert.ok(initial.some((h) => h.host === "github.concur.com"));
+				const initial = await until(ref.hosts!, (rows) => rows.length >= 1, within("seeded hosts", ctx));
+				assert.ok(initial.some((h) => h.host === "github.com"));
+
+				await ref.upsertHost!({ host: "ghe.example.com", authMode: "env", envVar: "GH_ENTERPRISE_TOKEN" }, ctx);
+				await ref.upsertHost!({ host: "github.example.org", authMode: "vault" }, ctx);
 
 				// Env-var host test
-				const concurRes = await ref.testHost!({ host: "github.concur.com" }, ctx);
-				assert.equal(concurRes.ok, true);
-				assert.equal(concurRes.login, "mene-serviceuser");
-				assert.equal(concurRes.remaining, 4900);
-				assert.equal(concurRes.source, "env");
+				const gheRes = await ref.testHost!({ host: "ghe.example.com" }, ctx);
+				assert.equal(gheRes.ok, true);
+				assert.equal(gheRes.login, "ci-bot");
+				assert.equal(gheRes.remaining, 4900);
+				assert.equal(gheRes.source, "env");
 
-				// Seal Vault PAT for github.tools.sap and verify zero leakage
-				const sealed = await ref.setHostToken!({ host: "github.tools.sap", token: "vault-sap-pat" }, ctx);
+				// Seal Vault PAT for github.example.org and verify zero leakage
+				const sealed = await ref.setHostToken!({ host: "github.example.org", token: "vault-pat" }, ctx);
 				assert.equal(sealed.vaultConfigured, true);
-				assert.equal(JSON.stringify(sealed).includes("vault-sap-pat"), false);
+				assert.equal(JSON.stringify(sealed).includes("vault-pat"), false);
 
-				const sapRes = await ref.testHost!({ host: "github.tools.sap" }, ctx);
-				assert.equal(sapRes.ok, true);
-				assert.equal(sapRes.login, "I859511");
-				assert.equal(sapRes.source, "vault");
+				const orgRes = await ref.testHost!({ host: "github.example.org" }, ctx);
+				assert.equal(orgRes.ok, true);
+				assert.equal(orgRes.login, "octocat");
+				assert.equal(orgRes.source, "vault");
 
 				// Add a custom fourth host
 				const added = await ref.upsertHost!(
@@ -176,7 +179,7 @@ describe("gefersonhess.github server", () => {
 				assert.equal(added.host, "git.internal.corp");
 
 				// Clear PAT
-				const cleared = await ref.clearHostToken!({ host: "github.tools.sap" }, ctx);
+				const cleared = await ref.clearHostToken!({ host: "github.example.org" }, ctx);
 				assert.equal(cleared.vaultConfigured, false);
 			});
 
@@ -186,8 +189,8 @@ describe("gefersonhess.github server", () => {
 				assert.equal(ref.setHostToken, undefined);
 				assert.equal(ref.testHost, undefined);
 				const rows = await until(ref.hosts!, (r) => r.length >= 4, within("viewer read", ctx));
-				assert.equal(JSON.stringify(rows).includes("vault-sap-pat"), false);
-				assert.equal(JSON.stringify(rows).includes("env-concur-tok"), false);
+				assert.equal(JSON.stringify(rows).includes("vault-pat"), false);
+				assert.equal(JSON.stringify(rows).includes("env-ghe-tok"), false);
 			});
 		} finally {
 			await k.close();

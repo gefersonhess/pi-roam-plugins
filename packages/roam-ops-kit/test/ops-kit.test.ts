@@ -59,7 +59,7 @@ describe("poller", () => {
 	it("formats poller words, tones, shortRepo and timeAgo", () => {
 		const now = 1_700_000_000_000;
 		assert.equal(timeAgo(now - 5 * 60_000, now), "5m ago");
-		assert.equal(shortRepo("https://github.concur.com/strat/kms-lite.git"), "strat/kms-lite");
+		assert.equal(shortRepo("https://ghe.example.com/acme/widgets.git"), "acme/widgets");
 
 		const ok = pollerWords("ok", now - 2 * 60_000, { repos: 6, started: 2, retried: 1 }, now);
 		assert.equal(ok.tone, "pass");
@@ -113,15 +113,15 @@ describe("run-session", () => {
 		assert.deepEqual(resolveRetrySession(sid, true, true), { mode: "create" });
 
 		const prompt = buildDebugConversationPrompt({
-			pluginTitle: "Mene",
-			runTitle: "jira_workflow.kms-operator",
+			pluginTitle: "Ops",
+			runTitle: "sync_workflow.operator",
 			runId: "01965f30",
-			repo: "strat/kms-operator",
+			repo: "acme/operator",
 			outcome: "failed",
-			recentErrors: ["auth.error service=JIRA"],
+			recentErrors: ["auth.error service=API"],
 		});
-		assert.match(prompt, /jira_workflow\.kms-operator/);
-		assert.match(prompt, /auth\.error service=JIRA/);
+		assert.match(prompt, /sync_workflow\.operator/);
+		assert.match(prompt, /auth\.error service=API/);
 	});
 });
 
@@ -132,7 +132,7 @@ describe("legacy-import", () => {
 poll_interval = "10m" # comment
 
 [[daemon.jira_workflow]]
-id = "kms-lite"
+id = "widgets"
 dry_run = false
 deploy_envs = [
   "apj1",
@@ -145,7 +145,7 @@ deploy_envs = [
 		);
 		const wf = doc.arrayTables["daemon.jira_workflow"]?.[0];
 		assert.ok(wf);
-		assert.equal(parseTomlString(wf["id"] ?? ""), "kms-lite");
+		assert.equal(parseTomlString(wf["id"] ?? ""), "widgets");
 		assert.equal(parseTomlBool(wf["dry_run"] ?? ""), false);
 		assert.deepEqual(parseTomlStringArray(wf["deploy_envs"] ?? ""), ["apj1", "eu2"]);
 	});

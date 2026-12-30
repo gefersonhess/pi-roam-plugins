@@ -2,7 +2,7 @@
 // - Serves `GithubStore` (per-thing host configs + opaque Vault token refs + rate-limit status).
 // - Keeps reactive sanitized host list in `StoredHosts` (`thingValue`) so every page/worker sees updates live.
 // - Follows common GitHub env vars in the login shell via `ShellVariableFollowers`.
-// - Serves `GithubTokenService` (`contract.server.ts`) for server-only token resolution by `mene` & `zane`.
+// - Serves `GithubTokenService` (`contract.server.ts`) for server-only token resolution by other plugins.
 
 import {
 	arr,
@@ -33,9 +33,8 @@ import { GithubStore, type StoredHostRecord, serveGithubStore, toPublicHostProfi
 const DEFAULT_FOLLOWED_ENV_VARS = [
 	"GITHUB_TOKEN",
 	"GH_TOKEN",
-	"MENE_GITHUB_TOKEN",
-	"CONCUR_GITHUB_TOKEN",
-	"SAP_GITHUB_TOKEN",
+	"GH_ENTERPRISE_TOKEN",
+	"GITHUB_ENTERPRISE_TOKEN",
 ] as const;
 
 const StoredHosts = githubPlugin.thingValue(GithubConfigKind, "hosts-value", {
