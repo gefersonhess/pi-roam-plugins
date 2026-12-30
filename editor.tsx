@@ -5,7 +5,7 @@
 
 import { codeFolding, foldAll, foldEffect, toggleFold, unfoldAll, unfoldEffect } from "@codemirror/language";
 import { Annotation, Compartment, EditorState, type Extension, Prec, Transaction } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { drawSelection, EditorView, keymap } from "@codemirror/view";
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -746,8 +746,24 @@ for (const [name, short] of [
 
 /** The extensions for key mode `mode`: Vim with its mode line, or nothing. */
 function keysFor(mode: KeyMode): Extension {
-	return mode === "vim" ? Prec.highest(vim({ status: true })) : [];
+	// Vim hides the browser's selection and draws its own on CodeMirror's selection layer: that layer comes with it.
+	return mode === "vim" ? [Prec.highest(vim({ status: true })), drawSelection(), VIM_LOOK] : [];
 }
+
+/** Vim's selection (Visual mode) and its block cursor, in the page's colours. */
+const VIM_LOOK = EditorView.theme({
+	".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": {
+		backgroundColor: "color-mix(in srgb, var(--semantic-color-text-link, #1f62d0) 28%, transparent)",
+	},
+	".cm-fat-cursor": {
+		background: "color-mix(in srgb, var(--semantic-color-text-primary) 55%, transparent)",
+		color: "var(--semantic-color-background-canvas)",
+	},
+	"&:not(.cm-focused) .cm-fat-cursor": {
+		background: "none",
+		outline: "solid 1px var(--semantic-color-text-secondary)",
+	},
+});
 
 /** Whether `view` is in Vim's Insert mode (or not in Vim at all): where the typing help shows. */
 function isTyping(view: EditorView): boolean {
