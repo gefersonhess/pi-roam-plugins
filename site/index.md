@@ -65,6 +65,7 @@ More room for what agents write. [Read more →](./workbench)
 - **Compact file chips:** long inline paths shorten to their file name; the full path stays in the tooltip and opens on click.
 - **Smart sidebar:** places without open sessions hide until you need them, with a footer toggle and a command to show
   them all; denser rows on desktop.
+- **Multi-pane focus signal:** when multiple pane groups are open, highlights the focused group's border, split divider and tab bar rule.
 - **Cleaner footer:** the spend figure goes, the context and cache meters stay.
 
 ## Markdown
