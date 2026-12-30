@@ -12,6 +12,7 @@ import {
 	TypedPath,
 	union,
 	WorkspaceId,
+	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { markdownPlugin } from "./plugin.ts";
@@ -48,7 +49,13 @@ export const MarkdownFile = markdownPlugin.remote("file", {
 	hostAddress: () => Server(),
 	// The caller's access to the machine at the place: `read` reads only, `use` also writes.
 	admission: obj({ access: oneOf("use", "read") }),
-	state: {},
+	state: {
+		/**
+		 * The file's stamp now, while a page follows it: its machine watches it, so a change made outside shows at once.
+		 * Empty while it can't be read. The page reads the file again when it differs from the stamp it has.
+		 */
+		stamp: whileFollowed(Stamp),
+	},
 	methods: {
 		/** The file's text now, with its stamp, and whether the caller may write it (Use on the machine). */
 		read: method(obj({}), obj({ text: Text, stamp: Stamp, writable: bool() })),
