@@ -355,6 +355,15 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 								},
 							},
 							{
+								// Zen mode, in and out: the same keys, also where the bar is gone.
+								key: "Mod-Alt-z",
+								preventDefault: true,
+								run: () => {
+									runner.current({ kind: "editor", action: "zen" });
+									return true;
+								},
+							},
+							{
 								key: "Mod-f",
 								preventDefault: true,
 								run: (each) => {
@@ -680,6 +689,12 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		const scroller = scrollerOf(event.currentTarget);
 		const by = (top: number) => scroller.scrollBy({ top, behavior: "auto" });
 		const half = scroller.clientHeight / 2;
+		if ((event.metaKey || event.ctrlKey) && event.altKey && event.code === "KeyZ") {
+			event.preventDefault();
+			event.stopPropagation();
+			runner.current({ kind: "editor", action: "zen" });
+			return;
+		}
 		const key = `${event.ctrlKey ? "C-" : ""}${event.key === " " ? "Space" : event.key}`;
 		const sequence = pending.current + key;
 		pending.current = "";
@@ -757,7 +772,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					{selectedWords > 0 ? t("selectedWords", selectedWords, counts.words) : t("words", counts.words)}
 					{counts.minutes > 0 && ` · ${t("minutes", counts.minutes)}`}
 				</Text>
-				<IconButton aria-label={t("zen")} onClick={enterZen} title={t("zen")}>
+				<IconButton aria-label={t("zen")} onClick={enterZen} title={t("zenButton")}>
 					<OpenInFullIcon />
 				</IconButton>
 				<span className={styles.outline} ref={outlineBox}>

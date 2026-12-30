@@ -8,6 +8,7 @@ const SIGNS: Readonly<Record<string, string>> = IS_MAC ? { Mod: "⌘", Alt: "⌥
 
 const ROWS = [
 	{ name: "saveNow", keys: ["Mod", "S"] },
+	{ name: "zen", keys: ["Mod", "Alt", "Z"] },
 	{ name: "findAndReplace", keys: ["Mod", "F"] },
 	{ name: "insertMenu", keys: ["/"] },
 	{ name: "bold", keys: ["Mod", "B"] },
