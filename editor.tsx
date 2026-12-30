@@ -168,6 +168,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	useLayoutEffect(() => {
 		const element = parent.current;
 		if (element === null || text === undefined) return;
+		// The box says it is a text field: focus inside a shadow root shows the page only its host, and the page's keys
+		// (Pi Roam's shortcuts, the Vim plugin's) leave plain presses alone only in a text field.
+		element.setAttribute("role", "textbox");
+		element.setAttribute("aria-multiline", "true");
+		element.setAttribute("aria-label", file.name);
 		const shadow = element.shadowRoot ?? shadowOf(element);
 		const holder = element.ownerDocument.createElement("div");
 		shadow.append(holder);
@@ -180,7 +185,6 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					EditorState.lineSeparator.of("\n"),
 					WRITABLE.of(writableAs(text.writable)),
 					EditorView.lineWrapping,
-					EditorView.contentAttributes.of({ "aria-label": file.name }),
 					history(),
 					keymap.of([
 						{
