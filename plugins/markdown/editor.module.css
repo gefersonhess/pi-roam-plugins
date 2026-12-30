@@ -1,0 +1,420 @@
+.editor {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 100%;
+}
+
+.bar {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: var(--semantic-number-layer-sticky);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-gap-x-small);
+	padding-inline: var(--semantic-dimension-space-padding-medium);
+	border-block-end: 1px solid var(--semantic-color-border-edge);
+	background: var(--semantic-color-background-canvas);
+}
+
+.status {
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.bar[data-markdown-status="failed"] .status,
+.bar[data-markdown-status="merged"] .status {
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-primary);
+}
+
+.box {
+	position: relative;
+	flex: 1;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding-inline: var(--semantic-dimension-space-padding-large);
+}
+
+.text {
+	--field-height: 60vb;
+	--field-padding: 1rem 0 4rem;
+	--field-font-size: 0.9375rem;
+}
+
+/* A phone zooms in on a field with smaller text. */
+@media (pointer: coarse) {
+	.text {
+		--field-font-size: 1rem;
+	}
+}
+
+/* The space before it gives way, so that it never leaves the box. */
+.floating {
+	position: absolute;
+	inset-inline: 0;
+	z-index: var(--semantic-number-layer-floating);
+	display: flex;
+	pointer-events: none;
+}
+
+.floating > span {
+	flex: 0 1 auto;
+}
+
+.floating > div {
+	flex: none;
+	box-sizing: border-box;
+	inline-size: 17rem;
+	max-inline-size: 100%;
+	max-block-size: 19rem;
+	overflow-y: auto;
+	margin-block: var(--semantic-dimension-space-gap-xx-small);
+	padding: var(--semantic-dimension-space-padding-x-small);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-primary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-surface);
+	box-shadow: var(--semantic-shadow-popup);
+	pointer-events: auto;
+}
+
+.floating:is([data-kind="table"], [data-kind="words"]) > div {
+	inline-size: auto;
+}
+
+.floating[data-above="true"] {
+	transform: translateY(-100%);
+}
+
+.floating > div:empty {
+	display: none;
+}
+
+.floating [role="option"] {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: var(--semantic-dimension-size-large);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border-radius: var(--semantic-dimension-radius-small);
+	cursor: pointer;
+	font: var(--semantic-typography-ui-primary);
+}
+
+.floating [role="option"]:is(:hover, [aria-selected="true"]),
+.tools button:is(:hover, [aria-pressed="true"]) {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.floating :is(small, code) {
+	color: var(--semantic-color-text-secondary);
+	font-size: var(--semantic-typography-ui-tertiary-font-size);
+}
+
+.tools {
+	display: flex;
+	align-items: center;
+	overflow-x: auto;
+}
+
+.tools button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	grid-auto-flow: column;
+	min-inline-size: 2.25rem;
+	min-block-size: 2.25rem;
+	padding-inline: var(--semantic-dimension-space-padding-x-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre;
+}
+
+.tools hr {
+	flex: none;
+	inline-size: 1px;
+	block-size: 1.25rem;
+	margin: 0 var(--semantic-dimension-space-gap-xx-small);
+	border: 0;
+	background: var(--semantic-color-border-secondary);
+}
+
+@media (pointer: coarse) {
+	.tools button {
+		min-inline-size: 2.75rem;
+		min-block-size: 2.75rem;
+	}
+}
+
+.find {
+	display: grid;
+	flex: 1 0 100%;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.find > div {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.find input {
+	flex: 0 1 18rem;
+	min-inline-size: 0;
+}
+
+.find output {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	white-space: nowrap;
+}
+
+.fieldViews {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.keys {
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.keys > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+}
+
+.keys dd {
+	flex: none;
+	margin: 0;
+}
+
+.versions {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	overflow-y: auto;
+	inline-size: min(26rem, 90vi);
+	max-block-size: min(70vb, var(--available-height));
+}
+
+.versions button {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	padding: var(--semantic-dimension-space-padding-small);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-primary);
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+	text-align: start;
+}
+
+.versions button:hover,
+.versions button[aria-current="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.heading {
+	display: flex;
+	align-items: center;
+	padding-inline-start: calc(var(--depth) * 1rem);
+}
+
+.heading > button:first-child {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.panes {
+	display: grid;
+	flex: 1;
+	grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+	gap: var(--semantic-dimension-space-gap-large);
+	align-items: start;
+}
+
+.panes:not([data-view="both"]) {
+	grid-template-columns: minmax(0, 50rem);
+	justify-content: center;
+}
+
+.panes > [hidden] {
+	display: none;
+}
+
+.preview {
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-padding-large) var(--semantic-dimension-space-padding-large) 8rem;
+	overflow-wrap: anywhere;
+}
+
+.outline {
+	display: contents;
+}
+
+.hint {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.vimrc {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.vimrcField textarea,
+textarea.vimrcField {
+	min-block-size: 24rem;
+}
+
+.vimrcActions {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.vimrcList summary {
+	cursor: pointer;
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.vimrcList ul {
+	margin-block: var(--semantic-dimension-space-gap-x-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.preview:focus {
+	outline: none;
+}
+
+.preview :is(h1, h2, h3, h4, h5, h6) {
+	cursor: pointer;
+}
+
+.preview :is(h1, h2, h3, h4, h5, h6)[data-markdown-folded="true"]::after {
+	content: " …";
+	color: var(--semantic-color-text-secondary);
+	font-weight: normal;
+}
+
+.cut {
+	overflow: hidden;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.floating[data-kind="links"] [role="option"] {
+	display: grid;
+}
+
+.properties {
+	display: grid;
+	grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+	column-gap: var(--semantic-dimension-space-gap-large, 16px);
+	margin-block-end: var(--semantic-dimension-space-gap-large, 16px);
+	padding-block: 6px;
+	border-block-end: 1px solid var(--semantic-color-border-edge);
+	font-family: var(--semantic-font-family-ui);
+	font-size: 0.85em;
+	line-height: 1.5;
+}
+
+.property {
+	display: contents;
+}
+
+.property > * {
+	padding-block: 2px;
+}
+
+.propertyKey {
+	overflow: hidden;
+	max-inline-size: 12rem;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.propertyValue {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-block-size: 1.5em;
+	color: var(--semantic-color-text-primary);
+	overflow-wrap: anywhere;
+}
+
+.chip {
+	padding-inline: 8px;
+	border-radius: 999px;
+	background-color: var(--semantic-color-background-fill-secondary);
+	color: var(--semantic-color-text-primary);
+	white-space: nowrap;
+}
+
+.chip[data-tone="positive"] {
+	background-color: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+}
+
+.chip[data-tone="negative"] {
+	background-color: var(--semantic-color-background-fill-secondary-negative);
+	color: var(--semantic-color-text-on-secondary-fill-negative);
+}
+
+.chip[data-tone="warning"] {
+	background-color: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+}
+
+.chip[data-tone="information"] {
+	background-color: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+}
+
+.chip[data-tone="quiet"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+.frontmatter {
+	margin-block: 0 var(--semantic-dimension-space-gap-large, 16px);
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--semantic-typography-code-primary-font-family);
+	font-size: 0.85em;
+	white-space: pre-wrap;
+}
+
+.jira {
+	margin-block: var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-edge);
+	border-inline-start: 3px solid var(--semantic-color-text-link);
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.jiraBar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
