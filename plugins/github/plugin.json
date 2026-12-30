@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "gefersonhess.github",
+	"version": "0.1.0",
+	"title": "GitHub",
+	"description": "Multi-host GitHub connector for Pi Roam plugins: configurable hosts (github.com, enterprise), Vault PAT or login-shell env var auth, retry/backoff, and live rate-limit checks.",
+	"icon": "lan"
+}

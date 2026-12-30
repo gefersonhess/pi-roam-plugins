@@ -1,0 +1,111 @@
+.pane {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.sectionHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 0.76rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	opacity: 0.75;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--elanor-color-border-subtle, rgba(128, 128, 128, 0.22));
+}
+
+.row:last-child {
+	border-bottom: none;
+}
+
+.rowInfo {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.hostTitle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.mono {
+	font-family: var(--elanor-font-mono, monospace);
+	font-weight: 600;
+	font-size: 0.85rem;
+}
+
+.sub {
+	font-size: 0.76rem;
+	opacity: 0.75;
+	font-family: var(--elanor-font-mono, monospace);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 600;
+	font-family: var(--elanor-font-mono, monospace);
+	border: 1px solid rgba(128, 128, 128, 0.28);
+}
+
+.badge[data-tone="pass"] {
+	color: var(--elanor-color-positive-text, #3bceac);
+	border-color: rgba(59, 206, 172, 0.4);
+	background: rgba(59, 206, 172, 0.12);
+}
+
+.badge[data-tone="fail"] {
+	color: var(--elanor-color-negative-text, #ff6b6b);
+	border-color: rgba(255, 107, 107, 0.4);
+	background: rgba(255, 107, 107, 0.12);
+}
+
+.badge[data-tone="muted"] {
+	opacity: 0.75;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px;
+	border-radius: 8px;
+	border: 1px solid var(--elanor-color-border-subtle, rgba(128, 128, 128, 0.25));
+	background: var(--elanor-color-surface-subtle, rgba(128, 128, 128, 0.04));
+}

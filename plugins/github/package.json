@@ -1,0 +1,28 @@
+{
+	"name": "@gefersonhess/pi-roam-github",
+	"version": "0.1.0",
+	"description": "Multi-host GitHub connector for Pi Roam plugins: configurable hosts (github.com, enterprise), Vault PAT or login-shell env var auth, retry/backoff, and live rate-limit checks.",
+	"license": "MIT",
+	"type": "module",
+	"private": true,
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"exports": {
+		"./contract": "./contract.ts",
+		"./contract.server": "./contract.server.ts",
+		"./client": "./src/client.ts"
+	},
+	"dependencies": {
+		"@gefersonhess/roam-ops-kit": "file:../../packages/roam-ops-kit/gefersonhess-roam-ops-kit-0.1.0.tgz"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.12.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.12.0"
+	}
+}

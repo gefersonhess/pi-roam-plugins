@@ -1,0 +1,22 @@
+{
+	"name": "@gefersonhess/roam-ops-kit",
+	"version": "0.1.0",
+	"description": "Shared stateless ESM helpers for Pi Roam operations plugins (gefersonhess.mene, gefersonhess.zane, gefersonhess.github).",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./secrets": "./src/secrets.ts",
+		"./poller": "./src/poller.ts",
+		"./run-session": "./src/run-session.ts",
+		"./legacy-import": "./src/legacy-import.ts"
+	},
+	"scripts": {
+		"check": "tsc --noEmit && biome check .",
+		"format": "biome check --write .",
+		"test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\""
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.0.0"
+	}
+}
