@@ -17,6 +17,8 @@ files.
 - **Outline** (moves sections), **find and replace** (Cmd+F), **fold on open**, folds shared with the preview.
 - **Links.** `[[` picks a note of the vault, or a session, place or thing of Pi (`/at/w/<id>`, no host). `gd` follows
   the link under the cursor: notes as Obsidian finds them, Pi links here, web addresses in a new tab.
+- **Prose checks** (off by default), as Word-Smith's: filler words, passive voice, words said twice and clichés get
+  a wavy underline in the text, offline. Code, links' addresses and the frontmatter are left alone.
 - **Vim mode** (`@replit/codemirror-vim`) with a vimrc in Your settings → Vim settings, read as Obsidian's Vimrc
   Support reads one: `let mapleader`, `set number`, `relativenumber`, `cursorline`, `scrolloff`, `clipboard`, the map
   commands, `unmap`, and `exmap <name> obcommand|editor|pi <id>`. Obsidian commands run Pi Roam's where it has one.
@@ -25,7 +27,7 @@ files.
 
 ## Settings
 
-Your settings → Preferences → Markdown editor: **Vim mode**, **Fold on open**. Your settings → **Vim settings**: the
+Your settings → Preferences → Markdown editor: **Vim mode**, **Fold on open**, **Prose checks**. Your settings → **Vim settings**: the
 vimrc.
 
 ## Develop

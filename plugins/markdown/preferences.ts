@@ -37,6 +37,16 @@ export const Typewriter = markdownPlugin.preference<"off" | "on">("typewriter", 
 	default: "off",
 });
 
+/** Whether the editor underlines filler words, the passive, words said twice and clichés (`prose.ts`). */
+export type ProseMode = "off" | "on";
+
+/** The person's prose checks, for all of their pages. Off until they turn them on. */
+export const ProseChecks = markdownPlugin.preference<ProseMode>("prose-checks", {
+	version: 1,
+	schema: oneOf("off", "on"),
+	default: "off",
+});
+
 /** Whether every paragraph but the cursor's fades: focus mode. */
 export const FocusMode = markdownPlugin.preference<"off" | "on">("focus", {
 	version: 1,

@@ -16,11 +16,11 @@ import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendi
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { MarkdownFile, TEXT_MAX } from "./contract.ts";
 import { followStamp } from "./file-watch.ts";
-import { FocusMode, FoldOnOpen, Typewriter, VimMode, VimRc, ZenWhere } from "./preferences.ts";
+import { FocusMode, FoldOnOpen, ProseChecks, Typewriter, VimMode, VimRc, ZenWhere } from "./preferences.ts";
 import { stampOf } from "./stamp.ts";
 
 export default defineFacet((host, self) => {
-	self.contribute(Preferences, [VimMode, VimRc, FoldOnOpen, Typewriter, FocusMode, ZenWhere]);
+	self.contribute(Preferences, [VimMode, VimRc, FoldOnOpen, Typewriter, FocusMode, ZenWhere, ProseChecks]);
 	host.serve(
 		MarkdownFile,
 		({ workspace, machine, path }, _principal, { access }, own) => {

@@ -30,6 +30,15 @@ export const messages = markdownPlugin.messages({
 		foldOff: "Off",
 		fold2: "Level 2 and below",
 		fold3: "Level 3 and below",
+		proseTitle: "Prose checks",
+		proseHint:
+			"Underlines filler words, passive voice, words said twice and clichés as you write. Offline guesswork, after Word-Smith's checks",
+		proseOff: "Off",
+		proseOn: "On",
+		proseFiller: "Filler word",
+		prosePassive: "Passive voice",
+		proseDoubled: "Said twice",
+		proseCliche: "Cliché",
 		vimrcTitle: "Vim settings",
 		vimrcIntro:
 			"Lines as Obsidian's Vimrc Support reads them: let mapleader, set, the map commands, unmap, and exmap with obcommand, editor or pi. They apply in the Markdown editor while Vim mode is on.",
