@@ -18,7 +18,6 @@ import {
 	SearchIcon,
 	type Target,
 	useAction,
-	useCommand,
 	useHeld,
 	useLinks,
 	useMessages,
@@ -39,7 +38,6 @@ import {
 	useState,
 } from "react";
 import type { EditorAction, Resolved } from "./actions.ts";
-import { ZenCommand } from "./commands.ts";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
 import { type FieldView, FieldViews } from "./field-views.tsx";
@@ -77,6 +75,7 @@ import { NO_OPTIONS } from "./vimrc.ts";
 import { type Where, whereIn } from "./where.ts";
 import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 import { countsOf, FOCUS, TYPEWRITER } from "./writing-modes.ts";
+import { zenEditor } from "./zen.tsx";
 
 /** How long the text stays unchanged before it is saved, in milliseconds. */
 const SAVE_AFTER = 800;
@@ -472,12 +471,23 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					(navigator as { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard?.lock?.(["Escape"]),
 				)
 				.catch(() => {});
-		} else
-			zenUndo.current = {
-				zoomed: runPi(["pi.layout.zoom"]),
-				sidebar: runPi(["pi.coding.hide-sidebar"]),
-				screen: false,
+		} else {
+			// The focus in the note first: the pane zoomed is the focused one (the chat's, when the keys came from there),
+			// and the page learns which pane has the focus a moment after it moves.
+			const focused = root.current?.contains(document.activeElement) === true;
+			view.current?.focus();
+			zenUndo.current = { zoomed: false, sidebar: false, screen: false };
+			const quiet = () => {
+				if (zenUndo.current?.screen !== false) return;
+				zenUndo.current = {
+					zoomed: runPi(["pi.layout.zoom"]),
+					sidebar: runPi(["pi.coding.hide-sidebar"]),
+					screen: false,
+				};
 			};
+			if (focused) quiet();
+			else setTimeout(quiet, 80);
+		}
 		setZen(true);
 		requestAnimationFrame(() => view.current?.focus());
 	};
@@ -490,9 +500,22 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		if (undo?.sidebar === true) runPi(["pi.coding.show-sidebar"]);
 		requestAnimationFrame(() => view.current?.focus());
 	};
-	// Zen mode's command (Pi Roam's, in Cmd+K and Keyboard shortcuts, Cmd/Ctrl+Alt+Z unless rebound): in and out, for
-	// the note the focus is in.
-	useCommand(ZenCommand, made === undefined ? undefined : () => runner.current({ kind: "editor", action: "zen" }));
+	// Zen mode's command, for the whole page (`zen.tsx`): it reaches this note while it shows, the focus here or last
+	// used of those showing.
+	useEffect(() => {
+		const element = root.current;
+		if (element === null) return;
+		const zenOf = zenEditor(
+			element,
+			() => runner.current({ kind: "editor", action: "zen" }),
+			() => zenUndo.current !== undefined,
+		);
+		element.addEventListener("focusin", zenOf.use);
+		return () => {
+			element.removeEventListener("focusin", zenOf.use);
+			zenOf.forget();
+		};
+	}, []);
 	// Full screen left by the browser's own way (Esc held): zen mode ends with it.
 	useEffect(() => {
 		const left = () => {
