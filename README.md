@@ -13,6 +13,7 @@ Portable Pi Roam plugins by `@gefersonhess`. See what each one does, with pictur
 | **`gefersonhess.workbench`** | [`plugins/workbench`](plugins/workbench/README.md) | Wide conversation column, full-width left-accented user prompts, quiet code fences, compact inline file links, and smart sidebar filtering with single-child place chain flattening. |
 | **`gefersonhess.lsp`** | [`plugins/lsp`](plugins/lsp/README.md) | Language server diagnostics, hover, definition, references, and document symbols backed by `lsp.json` (`gopls`, `vtsls`, `pyright`, `rust-analyzer`). |
 | **`gefersonhess.markdown`** | [`plugins/markdown`](plugins/markdown/README.md) | A Markdown editor for `.md` files on a machine: saves as you type, watches and merges outside changes, Write/Both/Read with a preview, properties, outline, find, `[[` links to notes and Pi sessions, Vim mode with a vimrc, and Jira blocks. |
+| **`gefersonhess.github`** | [`plugins/github`](plugins/github/README.md) | One GitHub connector for `github.com` and Enterprise hosts: tokens from Vault or a login-shell variable, kept server-side, with rate limits and a connection test in Settings. |
 
 ---
 
@@ -26,7 +27,7 @@ You can install these plugins directly from GitHub in Pi Roam or from a local ch
    ```text
    https://github.com/gefersonhess/pi-roam-plugins
    ```
-3. Enable the plugins you want (`Vim`, `Workbench`, `LSP`, `Markdown`) and click **Apply**.
+3. Enable the plugins you want (`Vim`, `Workbench`, `LSP`, `Markdown`, `GitHub`) and click **Apply**.
 
 ### Option 2: Install from a Local Checkout (Symlink)
 Clone the repository and symlink the plugin folders into your Pi Roam server's `plugins/` directory (`~/.config/pi/server/default/plugins/`):
@@ -39,6 +40,7 @@ ln -sfn ~/Documents/github/pi-roam-plugins/plugins/vim ~/.config/pi/server/defau
 ln -sfn ~/Documents/github/pi-roam-plugins/plugins/workbench ~/.config/pi/server/default/plugins/workbench
 ln -sfn ~/Documents/github/pi-roam-plugins/plugins/lsp ~/.config/pi/server/default/plugins/lsp
 ln -sfn ~/Documents/github/pi-roam-plugins/plugins/markdown ~/.config/pi/server/default/plugins/markdown
+ln -sfn ~/Documents/github/pi-roam-plugins/plugins/github ~/.config/pi/server/default/plugins/github
 
 pi-roam apply
 ```

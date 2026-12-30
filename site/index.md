@@ -8,8 +8,8 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Three plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, and let agents ask your
-language servers. Take the ones you need: each works without the others.
+Five plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, edit Markdown files, let
+agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
 
 **[Install](/install#installation)** from `https://github.com/gefersonhess/pi-roam-plugins` in the Plugins app, or
 symlink a checkout.
@@ -17,7 +17,9 @@ symlink a checkout.
 <div class="plugins">
 <a href="./vim"><img src="../plugins/vim/images/which-key.webp" alt=""><strong>Vim</strong><span>Modal editing in the composer, a live Which-Key leader, jump hints, session switchers and keyboard answers to agent requests.</span></a>
 <a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a sidebar without empty places.</span></a>
+<a href="./markdown"><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
+<a href="./github"><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
 </div>
 
 ## Vim
@@ -65,6 +67,19 @@ More room for what agents write. [Read more →](./workbench)
   them all; denser rows on desktop.
 - **Cleaner footer:** the spend figure goes, the context and cache meters stay.
 
+## Markdown
+
+Edit the Markdown files on your machine in Pi. [Read more →](./markdown)
+
+- **The file is the text:** saves about a second after you stop typing, and merges changes made elsewhere by lines,
+  so Neovim, Obsidian, git and agents keep working on the same files.
+- **Write, Both and Read:** the source, the preview beside it, or the preview alone, with formulas, diagrams and Jira
+  blocks.
+- **Typing help:** `/` inserts tables, lists and diagrams; toolbars for selections and tables; properties from the
+  frontmatter; outline, find and replace, folds.
+- **Links:** `[[` picks a note, or a Pi session, place or thing; `gd` follows the link under the cursor.
+- **Vim mode** with a vimrc, and optional offline prose checks.
+
 ## LSP
 
 Agents that check their code with your language servers. [Read more →](./lsp)
@@ -73,5 +88,14 @@ Agents that check their code with your language servers. [Read more →](./lsp)
 - **Hover, definition, references and document symbols** at a 0-based position or for a whole file.
 - **One `lsp.json`** declares the servers: globs, root markers, binary, args, settings and timeouts.
 - **Per-tool switches** in the LSP tools settings page.
+
+## GitHub
+
+One GitHub connection for every plugin that needs one. [Read more →](./github)
+
+- **Any host:** `github.com` and GitHub Enterprise hosts, each with its own profile, overridable per place.
+- **Tokens stay on the server:** from a PAT sealed in Pi's Vault, or a variable exported in your login shell.
+- **Rate limits** and a connection test per host in Settings.
+- **For other plugins:** a server-side client with retries on transient errors.
 
 </div>

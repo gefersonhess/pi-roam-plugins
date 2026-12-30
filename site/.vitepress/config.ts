@@ -38,19 +38,26 @@ const groups = [
 		items: [{ text: "Workbench", link: "/workbench" }],
 	},
 	{
+		text: "Write and edit",
+		items: [{ text: "Markdown", link: "/markdown" }],
+	},
+	{
 		text: "Give agents better tools",
-		items: [{ text: "LSP", link: "/lsp" }],
+		items: [
+			{ text: "LSP", link: "/lsp" },
+			{ text: "GitHub", link: "/github" },
+		],
 	},
 ];
 
 export default defineConfig({
 	title: "Pi Roam plugins by gefersonhess",
-	description: "Vim, Workbench and LSP plugins for Pi Roam: what each does, how to use it, and pictures of it.",
+	description: "Vim, Workbench, Markdown, LSP and GitHub plugins for Pi Roam: what each does, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
 	rewrites: pageOf,
-	markdown: { config: linksAsOnGitHub },
+	markdown: { config: linksAsOnGitHub, theme: { light: "solarized-light", dark: "solarized-dark" } },
 	cleanUrls: true,
 	themeConfig: {
 		nav: [{ text: "Install", link: "/install#installation" }],
