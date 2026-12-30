@@ -555,8 +555,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	};
 
 	return (
-		// `data-key-field`: page plugins that take plain keys (the Vim plugin) leave every key here to the editor.
-		<div className={styles.editor} data-key-field="" data-markdown-editor="">
+		// `data-keys-own`: page plugins that take keys (the Vim plugin) leave every key here to the editor, but their
+		// Leader chord that works everywhere (Ctrl+Space).
+		<div className={styles.editor} data-keys-own="" data-markdown-editor="">
 			<div className={styles.bar} data-markdown-status={status.kind}>
 				<Text className={styles.status}>{say(status)}</Text>
 				<span className={styles.outline} ref={outlineBox}>
