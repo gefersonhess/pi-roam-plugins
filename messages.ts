@@ -7,6 +7,11 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
 export const messages = markdownPlugin.messages({
 	en: {
 		viewer: "Editor",
+		editorGroup: "Markdown editor",
+		vimTitle: "Vim mode",
+		vimHint: "Vim's modes and motions in the Markdown editor: Esc for Normal mode, :w to save",
+		vimOff: "Off",
+		vimOn: "On",
 		saved: "Saved",
 		saving: "Saving…",
 		unsaved: "Not saved yet",

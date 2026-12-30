@@ -4,10 +4,13 @@ import { type Admission, allow, constant, defineFacet, deny, invalid, uuidv7 } f
 import { callerOfPrincipal, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { foldersNow, PlaceFoldersOf, placeAccess, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
+import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { MarkdownFile, TEXT_MAX } from "./contract.ts";
+import { VimMode } from "./preferences.ts";
 import { stampOf } from "./stamp.ts";
 
-export default defineFacet((host) => {
+export default defineFacet((host, self) => {
+	self.contribute(Preferences, [VimMode]);
 	host.serve(
 		MarkdownFile,
 		({ workspace, machine, path }, _principal, { access }, own) => {

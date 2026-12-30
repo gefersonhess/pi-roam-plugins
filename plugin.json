@@ -3,5 +3,6 @@
 	"name": "gefersonhess.markdown",
 	"version": "0.1.0",
 	"title": "Markdown",
-	"description": "Opens Markdown files from a machine in an editor that saves as you type, keeps the text exactly as written, and merges changes made outside it (Neovim, agents, git, sync)."
+	"description": "Opens Markdown files from a machine in an editor that saves as you type, keeps the text exactly as written, and merges changes made outside it (Neovim, agents, git, sync).",
+	"requires": ["pi.files", "pi.preferences"]
 }

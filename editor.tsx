@@ -8,6 +8,8 @@ import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import { SearchIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { FileViewerProps } from "@earendil-works/pi-roam/v1/web/files";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { getCM, Vim, vim } from "@replit/codemirror-vim";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MarkdownFile } from "./contract.ts";
 import styles from "./editor.module.css";
@@ -18,6 +20,7 @@ import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
 import { type Heading, headingsOf, sectionMoved, withoutFrontmatter } from "./outline.ts";
 import { OutlineMenu } from "./outline-menu.tsx";
+import { type KeyMode, VimMode } from "./preferences.ts";
 import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
@@ -56,6 +59,8 @@ type Base = { text: string; stamp: string };
 export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const { t } = useMessages(messages);
 	const own = useAction();
+	const [keyMode] = usePreference(VimMode);
+	const keyModeNow = useRef(keyMode);
 	// Where the file is, once, read off its download address: `undefined` while asked, `null` where it can't be told.
 	const [where, setWhere] = useState<Where | null | undefined>(undefined);
 	useEffect(() => {
@@ -206,6 +211,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				doc: text.text,
 				extensions: [
 					EditorState.lineSeparator.of("\n"),
+					// Vim first and highest: in Normal mode its keys come before the typing help's.
+					KEYS.of(keysFor(keyModeNow.current)),
 					WRITABLE.of(writableAs(text.writable)),
 					Prec.highest(
 						keymap.of([
@@ -245,6 +252,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			}),
 		});
 		view.current = editor;
+		SAVES.set(editor, () => schedule(0));
 		setMade(editor);
 		setSource(text.text);
 		onStatus({ kind: "shown" });
@@ -255,6 +263,12 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			holder.remove();
 		};
 	}, [text]);
+
+	// The key mode follows the person's preference, in every open editor at once.
+	useEffect(() => {
+		keyModeNow.current = keyMode;
+		made?.dispatch({ effects: KEYS.reconfigure(keysFor(keyMode)) });
+	}, [made, keyMode]);
 
 	// Unsaved text is saved when the pane goes.
 	useEffect(
@@ -377,6 +391,33 @@ const NO_READ = [] as const;
 /** Whether the editor may change the text. */
 const WRITABLE = new Compartment();
 
+/** How the editor takes keys: Vim's or none of its own. */
+const KEYS = new Compartment();
+
+/** What saves each open editor at once: Vim's `:w` reaches its editor's through this. */
+const SAVES = new WeakMap<EditorView, () => void>();
+
+// `:w` (and `:write`) saves; `:wq`, `:x` save too: the pane stays open, a file pane is closed by its tab.
+for (const [name, short] of [
+	["write", "w"],
+	["wq", "wq"],
+	["xit", "x"],
+] as const)
+	Vim.defineEx(name, short, (cm: { readonly cm6?: EditorView }) => {
+		if (cm.cm6 !== undefined) SAVES.get(cm.cm6)?.();
+	});
+
+/** The extensions for key mode `mode`: Vim with its mode line, or nothing. */
+function keysFor(mode: KeyMode): Extension {
+	return mode === "vim" ? Prec.highest(vim({ status: true })) : [];
+}
+
+/** Whether `view` is in Vim's Insert mode (or not in Vim at all): where the typing help shows. */
+function isTyping(view: EditorView): boolean {
+	const state = getCM(view)?.state.vim as { readonly insertMode?: boolean; readonly visualMode?: boolean } | undefined;
+	return state === undefined || state === null || state.insertMode === true || state.visualMode === true;
+}
+
 /** The editor's read-only state for `writable`. */
 function writableAs(writable: boolean): Extension {
 	return [EditorState.readOnly.of(!writable), EditorView.editable.of(writable)];
@@ -448,7 +489,7 @@ function helpIn(state: EditorState): Help | undefined {
 
 /** What to show, and where in `box`: a toolbar above its text, where it hides nothing being written. */
 function shownIn(view: EditorView, box: HTMLElement): Shown | undefined {
-	const help = view.hasFocus ? helpIn(view.state) : undefined;
+	const help = view.hasFocus && isTyping(view) ? helpIn(view.state) : undefined;
 	if (help === undefined) return undefined;
 	const { left, top } = box.getBoundingClientRect();
 	const { from, to } = view.state.selection.main;
