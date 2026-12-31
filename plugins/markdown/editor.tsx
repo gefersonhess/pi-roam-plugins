@@ -723,7 +723,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		const named = headingsOf(made.state.doc.toString())[index];
 		if (named !== undefined) toggleHeading(made, named);
 	};
-	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i or Esc go to the text;
+	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i goes to the text (Esc never:
+	// it leaves, as in Vim, and Read is where it leaves to);
 	// the leader (Space, or the vimrc's) starts one of the note's chords (`leader.ts`), its next keys shown meanwhile.
 	const pending = useRef("");
 	const leaderTableNow = useMemo(() => leaderTable(readVimrc(vimrcText)), [vimrcText]);
@@ -762,7 +763,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			else if (key === "C-u" || key === "PageUp") by(-half);
 			else if (key === "G" || key === "End") scroller.scrollTo({ top: scroller.scrollHeight });
 			else if (sequence === "gg" || key === "Home") scroller.scrollTo({ top: 0 });
-			else if (key === "i" || key === "Escape") look("write");
+			else if (key === "i") look("write");
 			else if (key === "g") pending.current = sequence;
 			else return false;
 			return true;

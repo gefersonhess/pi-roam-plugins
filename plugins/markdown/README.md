@@ -12,7 +12,7 @@ files.
   The server watches the file: a change made elsewhere shows at once, and one made while you type is merged by lines.
 - **Write, Both and Read.** The Markdown as it takes shape, the preview beside it, or the preview alone. The preview
   draws formulas, diagrams, GitHub's HTML tags (`<details>`) and ```` ```jira ```` blocks as Jira shows them, with
-  Copy for Jira. A note opens in Read; `i` or Esc goes to Write, and Esc (without Vim mode) back to Read.
+  Copy for Jira. A note opens in Read; `i` goes to Write, and Esc (without Vim mode) back to Read.
 - **The note's leader, Space.** In Read, and in Vim's Normal mode: `Space v r` Read, `Space v w` Write, `Space v b`
   Both, `Space c p` Write ↔ Both, `Space c P` Read ↔ Write, `Space o` the outline, `Space z` zen mode. While you type
   after Space, the next keys and what they do show at the foot of the note. Your vimrc's `<Space>` maps that run an
