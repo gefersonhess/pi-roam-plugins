@@ -15,6 +15,7 @@ Portable Pi Roam plugins by `@gefersonhess`. See what each one does, with pictur
 | **`gefersonhess.headline`** | [`plugins/headline`](plugins/headline/README.md) | Names each conversation by what will be done in it, in a few words, and keeps it in sight above the chat. |
 | **`gefersonhess.lsp`** | [`plugins/lsp`](plugins/lsp/README.md) | Language server diagnostics, hover, definition, references, and document symbols backed by `lsp.json` (`gopls`, `vtsls`, `pyright`, `rust-analyzer`). |
 | **`gefersonhess.markdown`** | [`plugins/markdown`](plugins/markdown/README.md) | A Markdown editor for `.md` files on a machine: saves as you type, watches and merges outside changes, Write/Both/Read with a preview, properties, outline, find, `[[` links to notes and Pi sessions, Vim mode with a vimrc, and Jira blocks. |
+| **`gefersonhess.vault`** | [`plugins/vault`](plugins/vault/README.md) | An Obsidian-style Markdown vault in Pi: TaskNotes tasks on a board and a matrix, open meeting action items, notes, a tag provenance explorer, templates, and a chat per note with the note open beside it. |
 | **`gefersonhess.github`** | [`plugins/github`](plugins/github/README.md) | One GitHub connector for `github.com` and Enterprise hosts: tokens from Vault or a login-shell variable, kept server-side, with rate limits and a connection test in Settings. |
 
 ---
@@ -27,7 +28,7 @@ In Pi: **Plugins → Add plugin → `git:github.com/gefersonhess/pi-roam-plugins
 pi-roam plugin install git:github.com/gefersonhess/pi-roam-plugins
 ```
 
-This installs all seven plugins (`Vim`, `Workbench`, `Agents`, `Headline`, `Markdown`, `LSP`, `GitHub`) and checks for updates from `main`. Turn off any plugin you don't want on the Plugins page, or with `pi-roam plugin off gefersonhess.<name>`.
+This installs all eight plugins (`Vim`, `Workbench`, `Agents`, `Headline`, `Markdown`, `Vault`, `LSP`, `GitHub`) and checks for updates from `main`. Turn off any plugin you don't want on the Plugins page, or with `pi-roam plugin off gefersonhess.<name>`.
 
 Pi refuses this while one of these plugins is installed from a local folder, so remove any folder sources or symlinks first. Your data stays.
 

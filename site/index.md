@@ -8,8 +8,8 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Seven plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, see what every agent is
-doing, find conversations by a written title, edit Markdown files, let agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
+Eight plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, see what every agent is
+doing, find conversations by a written title, edit Markdown files, run your notes vault, let agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
 
 **[Install](/install#installation)** with `git:github.com/gefersonhess/pi-roam-plugins` in the Plugins app (`pi-roam plugin install git:github.com/gefersonhess/pi-roam-plugins`).
 
@@ -19,6 +19,7 @@ doing, find conversations by a written title, edit Markdown files, let agents as
 <a href="./agents"><img src="../plugins/agents/images/agents.webp" alt=""><strong>Agents</strong><span>A panel at the foot of the sidebar that always shows your conversations and whether each is blocked, working, done or idle.</span></a>
 <a href="./headline"><img src="../plugins/headline/images/headline.webp" alt=""><strong>Headline</strong><span>Names each conversation by what will be done in it, in a few words, and keeps it in sight above the chat.</span></a>
 <a href="./markdown"><img src="../plugins/markdown/images/editor.webp" alt=""><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
+<a href="./vault"><img src="../plugins/vault/images/dashboard.webp" alt=""><strong>Vault</strong><span>Your Markdown vault's tasks on a board and a matrix, meeting actions, tags and where they come from, and a chat per note.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
 <a href="./github"><img src="../plugins/github/images/settings.webp" alt=""><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
 </div>
@@ -110,6 +111,23 @@ Edit the Markdown files on your machine in Pi. [Read more →](./markdown)
   frontmatter; outline, find and replace, folds.
 - **Links:** `[[` picks a note, or a Pi session, place or thing; `gd` follows the link under the cursor.
 - **Vim mode** with a vimrc, and optional offline prose checks.
+
+## Vault
+
+Run your notes vault from Pi. [Read more →](./vault)
+
+<div class="features">
+<div>
+
+- **Tasks:** a board by TaskNotes status with a triage column, and a matrix by priority and due date.
+- **Meeting actions:** every open `- [ ]` of your meeting notes, ticked in place.
+- **Tags:** where each tag comes from, `tags` or migrated `org_tags`.
+- **A chat per note:** its own session, the note open beside it.
+- **Templates:** task, meeting, note, interview and journal, never overwriting a file without asking.
+
+</div>
+<img src="../plugins/vault/images/chat.webp" alt="A note's chat with the note open beside it in the Markdown editor">
+</div>
 
 ## LSP
 
