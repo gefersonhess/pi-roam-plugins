@@ -21,8 +21,8 @@ type Showing = {
 /** A React fiber, as far as this file reads it. */
 type Fiber = { readonly memoizedProps?: unknown; readonly return?: Fiber | null };
 
-/** How far up from the viewers menu's button its `showing` prop is looked for. */
-const FIBER_STEPS = 12;
+/** How far up from the viewers menu's button its `showing` prop is looked for (13 steps in Pi Roam 1.12). */
+const FIBER_STEPS = 60;
 
 /**
  * The File pane's `choose` for the file whose viewers menu button is `button`, read from the menu's props through

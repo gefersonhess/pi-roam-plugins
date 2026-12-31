@@ -27,5 +27,5 @@ test("nothing is chosen where the editor isn't among the file's viewers", () => 
 test("a button without a fiber, or with the menu too far up, gives nothing", () => {
 	const showing = { viewers: [{ viewer: EDITOR_VIEWER }], choose: () => undefined };
 	assert.equal(chooserOf({}), undefined);
-	assert.equal(chooserOf(buttonUnder(showing, 40)), undefined);
+	assert.equal(chooserOf(buttonUnder(showing, 80)), undefined);
 });
