@@ -26,6 +26,7 @@ export const messages = vaultPlugin.messages({
 		tasksCount: (count: number) => plural(count, "open task"),
 		actionsCount: (count: number) => plural(count, "open action"),
 		refresh: "Refresh",
+		keysHint: "j k move · h l column · Enter open · x tick · 1–6 tabs · / search · Space commands · Ctrl+h l panes",
 		newNote: "New…",
 		journal: "Journal",
 		loading: "Reading the vault…",

@@ -40,6 +40,28 @@ note (`notes/<slug>.md`), interview (`interviews/<date>-<slug>.md`) and journal 
 A file that exists already is never overwritten without asking. A journal entry goes into that day's file as a new
 `## HH:mm` section.
 
+## Keys
+
+The dashboard takes its keys like a TUI, with a cursor on the card or row you're on:
+
+| Keys | What they do |
+| :--- | :--- |
+| `j` `k` (↓ ↑) | Down and up a column or list |
+| `h` `l` (← →) | The column beside: board columns, matrix groups, tags and their notes |
+| `gg` `G`, `Ctrl+d` `Ctrl+u` | First and last, half a page |
+| `Enter` or `o` | Open the note (on a tag: its notes) |
+| `x` | Tick the action item |
+| `1`–`6`, `[` `]` | Tabs |
+| `/` | Search notes (`Esc` or `Enter` back to the list) |
+| `Ctrl+h` `Ctrl+l` | The pane beside, as with the Vim plugin |
+
+**Space** is the dashboard's leader. While it waits, the foot of the dashboard shows the next keys: `n` new note,
+`j` journal entry, `r` refresh, `c` chat about the note under the cursor, `s`/`S` and `p`/`P` the task's next or
+previous status and priority, `d` show or hide done tasks, `/` search, `t` then `t m a n g c` for the tabs.
+Pi's own leader, Ctrl+Space (the Vim plugin's), works here too.
+
+![The Space leader's next keys at the foot of the dashboard, the cursor on a task](images/keys.webp)
+
 ## Reading a note
 
 Pressing a note in the app opens it in a tab beside the dashboard, in the Markdown plugin's editor, in Read. The note

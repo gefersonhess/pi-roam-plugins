@@ -150,6 +150,27 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	await at.reads("9 notes", "[data-vault-dashboard]");
 	await at.shot("dashboard");
 
+	// The dashboard's keys: the focus is on it; l moves to the next column, Space s moves its task to the next status.
+	await at.browser.wait("document.activeElement?.matches('[data-vault-dashboard]')");
+	const cursorOn = (path: string) =>
+		at.browser.wait(
+			`document.querySelector('[data-vault-dashboard] [data-cursor]')?.dataset.path === ${JSON.stringify(path)}`,
+		);
+	await cursorOn("tasks/tool-shed.md");
+	await key("l", "KeyL");
+	await cursorOn("tasks/water-rota.md");
+	await key("j", "KeyJ");
+	await cursorOn("tasks/fix-the-fence.md");
+	await key(" ", "Space");
+	await at.reads("Status: next", "[data-vault-keys]");
+	await at.shot("keys", "[data-vault-dashboard]");
+	await key("s", "KeyS");
+	await at.browser.wait(
+		"document.querySelector('[data-task=\"tasks/fix-the-fence.md\"]')?.closest('[data-status=\"in-progress\"]') !== null",
+	);
+	assert.match(await readFile(join(vault, "tasks/fix-the-fence.md"), "utf8"), /status: in-progress/);
+	await cursorOn("tasks/fix-the-fence.md");
+
 	await at.choose("Matrix");
 	await at.reads("Do now", "[data-vault-dashboard]");
 	await at.shot("matrix", "[data-vault-dashboard]");

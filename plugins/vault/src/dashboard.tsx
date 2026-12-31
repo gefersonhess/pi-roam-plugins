@@ -9,9 +9,20 @@ import {
 	useAction,
 	useHeld,
 	useMessages,
+	useRegistry,
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useMemo, useState } from "react";
+import { CommandMenu, commandsAt, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
+import {
+	createContext,
+	type KeyboardEvent,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	type CreateFromTemplateInput,
 	type MeetingActionItemDto,
@@ -23,6 +34,7 @@ import {
 	type VaultTaskItemDto,
 } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { type ChordStep, chordStep, cycled, type DashboardCommand, itemsIn, type Move, moved } from "./keys.ts";
 import styles from "./vault.module.css";
 import type { VaultWhere } from "./where.ts";
 
@@ -53,6 +65,37 @@ const TAB_TITLE = {
 	tags: "tabTags",
 	chats: "tabChats",
 } as const;
+
+/** The item under the dashboard's cursor (`data-item`), for the items to mark themselves. */
+const Cursor = createContext<string | undefined>(undefined);
+
+/** Whether `key` is the item under the cursor: its `data-cursor`. */
+function useAtCursor(key: string): true | undefined {
+	return useContext(Cursor) === key ? true : undefined;
+}
+
+/** Plain keys that move the cursor. */
+const MOVES: Readonly<Record<string, Move>> = {
+	j: "down",
+	ArrowDown: "down",
+	k: "up",
+	ArrowUp: "up",
+	h: "left",
+	ArrowLeft: "left",
+	l: "right",
+	ArrowRight: "right",
+	G: "last",
+	End: "last",
+	Home: "first",
+};
+
+/** Ctrl and a Vim direction: the pane beside, as the Vim plugin's Ctrl+h/j/k/l (which leaves the dashboard its keys). */
+const PANE_KEYS: Readonly<Record<string, string>> = {
+	h: "pi.layout.focus-left",
+	l: "pi.layout.focus-right",
+	k: "pi.layout.focus-up",
+	j: "pi.layout.focus-down",
+};
 
 function useSay() {
 	return useMessages(messages);
@@ -89,6 +132,41 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 	const sheet = useSheet();
 	const [startKind, setStartKind] = useState<TemplateKind>("task");
 	const refresh = useAction(plain);
+	const keyed = useAction(plain);
+	const menu = useRegistry(CommandMenu);
+	const [showDone, setShowDone] = useState(false);
+	const [cursor, setCursor] = useState<string | undefined>(undefined);
+	const [leader, setLeader] = useState<string | null>(null);
+	const gPending = useRef(false);
+	const root = useRef<HTMLDivElement>(null);
+	// The focus starts here, and comes back here when given to the pane around (a pane move, a press on its edge).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the element is there once the hold is ready
+	useEffect(() => {
+		const own = root.current;
+		if (own === null) return;
+		const into = (event: FocusEvent) => {
+			const at = event.target;
+			if (!(at instanceof HTMLElement) || own.contains(at) || !at.contains(own)) return;
+			queueMicrotask(() => {
+				if (document.activeElement === at) own.focus({ preventScroll: true });
+			});
+		};
+		document.addEventListener("focusin", into);
+		if (!own.contains(document.activeElement)) requestAnimationFrame(() => own.focus({ preventScroll: true }));
+		return () => document.removeEventListener("focusin", into);
+	}, [hold.kind]);
+	// The cursor on an item that shows: the first one where it is on none (a tab changed, a row gone), kept in sight.
+	useEffect(() => {
+		const own = root.current;
+		if (own === null) return;
+		const items = itemsIn(own);
+		if (cursor === undefined || !items.some((item) => item.key === cursor)) {
+			const first = items[0]?.key;
+			if (first !== cursor) setCursor(first);
+			return;
+		}
+		own.querySelector(`[data-cursor]`)?.scrollIntoView({ block: "nearest" });
+	});
 
 	switch (hold.kind) {
 		case "loading":
@@ -107,88 +185,300 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 		setStartKind(kind);
 		sheet.open("new");
 	};
+	const focusHere = () => requestAnimationFrame(() => root.current?.focus({ preventScroll: true }));
+	const under = (): HTMLElement | null =>
+		cursor === undefined ? null : (root.current?.querySelector<HTMLElement>(`[data-cursor]`) ?? null);
+	const showTab = (name: Tab) => {
+		setTab(name);
+		setCursor(undefined);
+	};
+	const taskUnder = () => {
+		const path = under()?.dataset.task;
+		return path === undefined ? undefined : snapshot?.tasks.find((task) => task.path === path);
+	};
+	const changeTask = (field: "status" | "priority", step: 1 | -1) => {
+		const task = taskUnder();
+		if (task === undefined || snapshot === null) return;
+		const config = snapshot.taskConfig;
+		const values =
+			field === "status"
+				? [...config.customStatuses].sort((a, b) => a.order - b.order).map((each) => each.value)
+				: [...config.customPriorities].sort((a, b) => b.weight - a.weight).map((each) => each.value);
+		const value = cycled(values, field === "status" ? task.status : task.priority, step);
+		if (value === undefined) return;
+		void keyed.overlap((ctx) => live.updateTask({ relativePath: task.path, [field]: value }, ctx));
+	};
+	const run = (command: DashboardCommand) => {
+		if (command.startsWith("tab:")) return showTab(command.slice(4) as Tab);
+		switch (command) {
+			case "new":
+				return openNew("task");
+			case "journal":
+				return openNew("journal");
+			case "refresh":
+				return void refresh.run((ctx) => live.refresh({}, ctx));
+			case "chat": {
+				const path = under()?.dataset.path;
+				if (path === undefined) return;
+				return void keyed
+					.run((ctx) => live.startNoteConversation({ relativePath: path, parent: props.parent }, ctx))
+					.then((result) => {
+						if (result.kind === "done") props.onSession(result.value);
+					});
+			}
+			case "statusNext":
+				return changeTask("status", 1);
+			case "statusBack":
+				return changeTask("status", -1);
+			case "priorityNext":
+				return changeTask("priority", 1);
+			case "priorityBack":
+				return changeTask("priority", -1);
+			case "showDone":
+				return setShowDone((was) => !was);
+			case "search":
+				setTab("notes");
+				return requestAnimationFrame(() =>
+					root.current?.querySelector<HTMLInputElement>("[data-vault-search]")?.focus(),
+				);
+		}
+	};
+	const open = () => {
+		const element = under();
+		if (element === null || snapshot === null) return;
+		if (element.dataset.tagRow !== undefined) {
+			element.querySelector("button")?.click();
+			return setCursor(itemsIn(root.current ?? element).find((item) => item.col === 1)?.key ?? cursor);
+		}
+		const path = element.dataset.path;
+		if (path !== undefined) props.onOpen(noteOf(snapshot, path, element.dataset.title ?? path));
+	};
+	const toggleAction = () => {
+		const element = under();
+		const meeting = element?.dataset.meeting;
+		const line = Number(element?.dataset.line);
+		if (meeting === undefined || !Number.isInteger(line)) return;
+		void keyed.overlap((ctx) => live.toggleMeetingAction({ meetingPath: meeting, lineIndex: line }, ctx));
+	};
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+		const target = event.target as HTMLElement;
+		const done = () => {
+			event.preventDefault();
+			event.stopPropagation();
+		};
+		// In a field (the search, a status picked with the mouse): its keys, but Esc and Enter come back to the items.
+		if (target.closest("input:not([type=checkbox]), select, textarea") !== null) {
+			if (event.key === "Escape" || (event.key === "Enter" && target.matches("[data-vault-search]"))) {
+				done();
+				setCursor(undefined);
+				focusHere();
+			}
+			return;
+		}
+		if (event.ctrlKey) {
+			const pane = PANE_KEYS[event.key];
+			if (pane !== undefined) {
+				const handled = commandsAt(root.current).find((each) => each.command === pane);
+				if (handled !== undefined) {
+					done();
+					runCommand(handled.command, () => handled.handler.run(undefined), menu);
+				}
+			} else if (event.key === "d" || event.key === "u") {
+				done();
+				setCursor(moved(itemsIn(root.current ?? document), cursor, event.key === "d" ? "pageDown" : "pageUp"));
+			}
+			return;
+		}
+		if (leader !== null) {
+			done();
+			if (event.key === "Escape" || event.key.length !== 1) return setLeader(null);
+			const step: ChordStep = chordStep(leader + event.key);
+			if (step.kind === "more") return setLeader(leader + event.key);
+			setLeader(null);
+			if (step.kind === "run") run(step.chord.command);
+			return;
+		}
+		if (gPending.current) {
+			gPending.current = false;
+			if (event.key === "g") {
+				done();
+				return setCursor(moved(itemsIn(root.current ?? document), cursor, "first"));
+			}
+		}
+		const move = MOVES[event.key];
+		if (move !== undefined) {
+			done();
+			return setCursor(moved(itemsIn(root.current ?? document), cursor, move));
+		}
+		const tabAt = "123456".indexOf(event.key);
+		if (tabAt >= 0 && TABS[tabAt] !== undefined) {
+			done();
+			return showTab(TABS[tabAt]);
+		}
+		switch (event.key) {
+			case " ":
+				done();
+				return setLeader("");
+			case "g":
+				done();
+				gPending.current = true;
+				return;
+			case "Enter":
+			case "o":
+				done();
+				return open();
+			case "x":
+				done();
+				return toggleAction();
+			case "/":
+				done();
+				return run("search");
+			case "[":
+			case "]": {
+				done();
+				const at = TABS.indexOf(tab) + (event.key === "[" ? -1 : 1);
+				return showTab(TABS[(at + TABS.length) % TABS.length] ?? "tasks");
+			}
+			case "Escape":
+				if (leader !== null) done();
+				return;
+		}
+	};
+	const leaderStep = leader === null ? undefined : chordStep(leader);
 
 	return (
-		<div className={styles.dashboard} data-layout={props.layout} data-vault-dashboard="">
-			<header className={styles.head}>
-				<div className={styles.headText}>
-					<span className={styles.path} title={snapshot?.root ?? props.where.root}>
-						{snapshot?.root ?? props.where.root}
-					</span>
-					{snapshot === null ? null : (
-						<span className={styles.muted}>
-							{t("notesCount", snapshot.totalNotes)} ·{" "}
-							{t("tasksCount", snapshot.tasks.filter((task) => !task.isCompleted).length)} ·{" "}
-							{t("actionsCount", snapshot.meetingActions.length)}
+		<Cursor.Provider value={cursor}>
+			<div
+				aria-label={t("appTitle")}
+				className={styles.dashboard}
+				data-keys-own=""
+				data-layout={props.layout}
+				data-vault-dashboard=""
+				onKeyDown={onKeyDown}
+				onMouseDown={(event) => {
+					const item = (event.target as HTMLElement).closest<HTMLElement>("[data-item]");
+					if (item?.dataset.item !== undefined) setCursor(item.dataset.item);
+				}}
+				ref={root}
+				role="application"
+				tabIndex={-1}
+			>
+				<header className={styles.head}>
+					<div className={styles.headText}>
+						<span className={styles.path} title={snapshot?.root ?? props.where.root}>
+							{snapshot?.root ?? props.where.root}
 						</span>
+						{snapshot === null ? null : (
+							<span className={styles.muted}>
+								{t("notesCount", snapshot.totalNotes)} ·{" "}
+								{t("tasksCount", snapshot.tasks.filter((task) => !task.isCompleted).length)} ·{" "}
+								{t("actionsCount", snapshot.meetingActions.length)}
+							</span>
+						)}
+					</div>
+					<div className={styles.headActions}>
+						<button className={styles.button} onClick={() => openNew("journal")} tabIndex={-1} type="button">
+							{t("journal")}
+						</button>
+						<button className={styles.primary} onClick={() => openNew("task")} tabIndex={-1} type="button">
+							{t("newNote")}
+						</button>
+						<button
+							aria-busy={refresh.pending}
+							className={styles.button}
+							onClick={() => void refresh.run((ctx) => live.refresh({}, ctx))}
+							tabIndex={-1}
+							type="button"
+						>
+							{t("refresh")}
+						</button>
+					</div>
+				</header>
+				<ErrorLine text={refresh.error} />
+				{status.phase === "failed" ? (
+					<div className={styles.problem} role="alert">
+						<strong>{t("failedRead")}</strong>
+						<span>{status.error}</span>
+						<span className={styles.muted}>{t("setRoot")}</span>
+					</div>
+				) : null}
+				<div aria-label={t("appTitle")} className={styles.tabs} role="tablist">
+					{TABS.map((name) => (
+						<button
+							aria-selected={tab === name}
+							className={styles.tab}
+							key={name}
+							onClick={() => showTab(name)}
+							tabIndex={-1}
+							role="tab"
+							type="button"
+						>
+							{t(TAB_TITLE[name])}
+						</button>
+					))}
+				</div>
+				<section className={styles.body} role="tabpanel">
+					{snapshot === null ? (
+						status.phase === "loading" ? (
+							<div className={styles.note}>{t("loading")}</div>
+						) : null
+					) : (
+						<TabBody
+							{...props}
+							plain={live}
+							setShowDone={setShowDone}
+							showDone={showDone}
+							snapshot={snapshot}
+							tab={tab}
+						/>
 					)}
-				</div>
-				<div className={styles.headActions}>
-					<button className={styles.button} onClick={() => openNew("journal")} type="button">
-						{t("journal")}
-					</button>
-					<button className={styles.primary} onClick={() => openNew("task")} type="button">
-						{t("newNote")}
-					</button>
-					<button
-						aria-busy={refresh.pending}
-						className={styles.button}
-						onClick={() => void refresh.run((ctx) => live.refresh({}, ctx))}
-						type="button"
-					>
-						{t("refresh")}
-					</button>
-				</div>
-			</header>
-			<ErrorLine text={refresh.error} />
-			{status.phase === "failed" ? (
-				<div className={styles.problem} role="alert">
-					<strong>{t("failedRead")}</strong>
-					<span>{status.error}</span>
-					<span className={styles.muted}>{t("setRoot")}</span>
-				</div>
-			) : null}
-			<div aria-label={t("appTitle")} className={styles.tabs} role="tablist">
-				{TABS.map((name) => (
-					<button
-						aria-selected={tab === name}
-						className={styles.tab}
-						key={name}
-						onClick={() => setTab(name)}
-						role="tab"
-						type="button"
-					>
-						{t(TAB_TITLE[name])}
-					</button>
-				))}
-			</div>
-			<section className={styles.body} role="tabpanel">
-				{snapshot === null ? (
-					status.phase === "loading" ? (
-						<div className={styles.note}>{t("loading")}</div>
-					) : null
-				) : (
-					<TabBody {...props} plain={live} snapshot={snapshot} tab={tab} />
-				)}
-			</section>
-			{sheet.isOpen("new") ? (
-				<SheetFrame onClose={sheet.close} title={t("newTitle")}>
-					<NewNoteForm
-						initialKind={startKind}
-						onDone={(note) => {
+				</section>
+				{sheet.isOpen("new") ? (
+					<SheetFrame
+						onClose={() => {
 							sheet.close();
-							if (note !== undefined) props.onOpen(note);
+							focusHere();
 						}}
-						plain={live}
-					/>
-				</SheetFrame>
-			) : null}
-		</div>
+						title={t("newTitle")}
+					>
+						<NewNoteForm
+							initialKind={startKind}
+							onDone={(note) => {
+								sheet.close();
+								if (note !== undefined) props.onOpen(note);
+								else focusHere();
+							}}
+							plain={live}
+						/>
+					</SheetFrame>
+				) : null}
+				<ErrorLine text={keyed.error} />
+				<footer className={styles.keys} data-vault-keys="">
+					{leaderStep?.kind === "more" ? (
+						<>
+							<span className={styles.path}>{["Space", ...leader!.split("")].join(" ")}</span>
+							<ul>
+								{leaderStep.next.map(({ key, label }) => (
+									<li key={key}>
+										<kbd>{key}</kbd> {label}
+									</li>
+								))}
+							</ul>
+						</>
+					) : (
+						<span className={styles.muted}>{t("keysHint")}</span>
+					)}
+				</footer>
+			</div>
+		</Cursor.Provider>
 	);
 }
 
 type BodyProps = DashboardProps & {
 	readonly tab: Tab;
+	readonly showDone: boolean;
+	readonly setShowDone: (value: boolean) => void;
 	readonly snapshot: VaultSnapshotDto;
 	readonly plain: NonNullable<Plain>;
 };
@@ -230,8 +520,7 @@ function noteOf(snapshot: VaultSnapshotDto, path: string, title: string): Opened
 
 function TaskBoard(props: BodyProps): ReactNode {
 	const { t } = useSay();
-	const [showDone, setShowDone] = useState(false);
-	const { snapshot } = props;
+	const { snapshot, showDone, setShowDone } = props;
 	const columns = useMemo(() => {
 		const statuses = [...snapshot.taskConfig.customStatuses].sort((a, b) => a.order - b.order);
 		const shown = statuses.filter((status) => showDone || !status.isCompleted);
@@ -249,11 +538,16 @@ function TaskBoard(props: BodyProps): ReactNode {
 	return (
 		<div className={styles.stack}>
 			<label className={styles.check}>
-				<input checked={showDone} onChange={(event) => setShowDone(event.target.checked)} type="checkbox" />
+				<input
+					checked={showDone}
+					onChange={(event) => setShowDone(event.target.checked)}
+					tabIndex={-1}
+					type="checkbox"
+				/>
 				{t("showDone")}
 			</label>
 			<div className={styles.board}>
-				{columns.map((column) => (
+				{columns.map((column, col) => (
 					<div className={styles.column} data-status={column.value} key={column.value}>
 						<div className={styles.columnHead}>
 							<span>{column.label}</span>
@@ -261,7 +555,7 @@ function TaskBoard(props: BodyProps): ReactNode {
 						</div>
 						{column.tasks.length === 0 ? <div className={styles.muted}>{t("noTasks")}</div> : null}
 						{column.tasks.map((task) => (
-							<TaskCard {...props} key={task.path} task={task} />
+							<TaskCard {...props} col={col} key={task.path} task={task} />
 						))}
 					</div>
 				))}
@@ -270,17 +564,27 @@ function TaskBoard(props: BodyProps): ReactNode {
 	);
 }
 
-function TaskCard(props: BodyProps & { readonly task: VaultTaskItemDto }): ReactNode {
+function TaskCard(props: BodyProps & { readonly task: VaultTaskItemDto; readonly col: number }): ReactNode {
 	const { t } = useSay();
 	const { task, snapshot, plain } = props;
 	const change = useAction(plain);
 	const { chat, action } = useChat(props);
 	const { today } = days();
 	const overdue = task.due !== undefined && !task.isCompleted && task.due < today;
+	const atCursor = useAtCursor(`task:${task.path}`);
 	return (
-		<article className={styles.card} data-task={task.path}>
+		<article
+			className={styles.card}
+			data-col={props.col}
+			data-cursor={atCursor}
+			data-item={`task:${task.path}`}
+			data-path={task.path}
+			data-task={task.path}
+			data-title={task.title}
+		>
 			<button
 				className={styles.cardTitle}
+				tabIndex={-1}
 				onClick={() => props.onOpen(noteOf(snapshot, task.path, task.title))}
 				type="button"
 			>
@@ -307,6 +611,7 @@ function TaskCard(props: BodyProps & { readonly task: VaultTaskItemDto }): React
 			<div className={styles.cardActions}>
 				<select
 					aria-label={t("status")}
+					tabIndex={-1}
 					className={styles.select}
 					disabled={change.pending}
 					onChange={(event) =>
@@ -325,6 +630,7 @@ function TaskCard(props: BodyProps & { readonly task: VaultTaskItemDto }): React
 				</select>
 				<select
 					aria-label={t("priority")}
+					tabIndex={-1}
 					className={styles.select}
 					disabled={change.pending}
 					onChange={(event) =>
@@ -340,7 +646,13 @@ function TaskCard(props: BodyProps & { readonly task: VaultTaskItemDto }): React
 						</option>
 					))}
 				</select>
-				<button className={styles.link} disabled={action.pending} onClick={() => chat(task.path)} type="button">
+				<button
+					className={styles.link}
+					disabled={action.pending}
+					onClick={() => chat(task.path)}
+					tabIndex={-1}
+					type="button"
+				>
 					{t("chat")}
 				</button>
 			</div>
@@ -387,7 +699,7 @@ function TaskMatrix(props: BodyProps): ReactNode {
 	}, [snapshot, week, t]);
 	return (
 		<div className={styles.matrix}>
-			{quadrants.map((quadrant) => (
+			{quadrants.map((quadrant, col) => (
 				<div className={styles.quadrant} data-quadrant={quadrant.id} key={quadrant.id}>
 					<div className={styles.columnHead}>
 						<span>{quadrant.title}</span>
@@ -395,7 +707,7 @@ function TaskMatrix(props: BodyProps): ReactNode {
 					</div>
 					<div className={styles.muted}>{quadrant.hint}</div>
 					{quadrant.tasks.map((task) => (
-						<TaskCard {...props} key={task.path} task={task} />
+						<TaskCard {...props} col={col} key={task.path} task={task} />
 					))}
 				</div>
 			))}
@@ -426,6 +738,7 @@ function MeetingActions(props: BodyProps): ReactNode {
 					<button
 						className={styles.groupTitle}
 						onClick={() => props.onOpen(noteOf(props.snapshot, path, items[0]?.meetingTitle ?? path))}
+						tabIndex={-1}
 						type="button"
 					>
 						{items[0]?.meetingTitle ?? path}
@@ -444,11 +757,22 @@ function MeetingActions(props: BodyProps): ReactNode {
 
 function ActionItem({ item, plain }: { readonly item: MeetingActionItemDto; readonly plain: NonNullable<Plain> }) {
 	const action = useAction(plain);
+	const atCursor = useAtCursor(`action:${item.meetingPath}:${item.lineIndex}`);
 	return (
-		<div>
+		<div
+			className={styles.item}
+			data-col={0}
+			data-cursor={atCursor}
+			data-item={`action:${item.meetingPath}:${item.lineIndex}`}
+			data-line={item.lineIndex}
+			data-meeting={item.meetingPath}
+			data-path={item.meetingPath}
+			data-title={item.meetingTitle}
+		>
 			<label className={styles.check}>
 				<input
 					checked={item.checked}
+					tabIndex={-1}
 					disabled={action.pending}
 					onChange={() =>
 						void action.run((ctx) =>
@@ -487,6 +811,7 @@ function NoteList(props: BodyProps): ReactNode {
 				<input
 					aria-label={t("search")}
 					className={styles.input}
+					data-vault-search=""
 					onChange={(event) => setQuery(event.target.value)}
 					placeholder={t("search")}
 					type="search"
@@ -495,6 +820,7 @@ function NoteList(props: BodyProps): ReactNode {
 				<select
 					aria-label={t("allCategories")}
 					className={styles.select}
+					tabIndex={-1}
 					onChange={(event) => setCategory(event.target.value)}
 					value={category}
 				>
@@ -520,10 +846,20 @@ function NoteRow(props: BodyProps & { readonly note: VaultNoteSummaryDto }): Rea
 	const { t } = useSay();
 	const { note } = props;
 	const { chat, action } = useChat(props);
+	const atCursor = useAtCursor(`note:${note.path}`);
 	return (
-		<li className={styles.row} data-note={note.path}>
+		<li
+			className={styles.row}
+			data-col={0}
+			data-cursor={atCursor}
+			data-item={`note:${note.path}`}
+			data-note={note.path}
+			data-path={note.path}
+			data-title={note.title}
+		>
 			<button
 				className={styles.rowMain}
+				tabIndex={-1}
 				onClick={() => props.onOpen(noteOf(props.snapshot, note.path, note.title))}
 				type="button"
 			>
@@ -542,6 +878,7 @@ function NoteRow(props: BodyProps & { readonly note: VaultNoteSummaryDto }): Rea
 				className={styles.link}
 				data-vault-chat=""
 				disabled={action.pending}
+				tabIndex={-1}
 				onClick={() => chat(note.path)}
 				type="button"
 			>
@@ -557,6 +894,7 @@ function NoteRow(props: BodyProps & { readonly note: VaultNoteSummaryDto }): Rea
 function TagExplorer(props: BodyProps): ReactNode {
 	const { t } = useSay();
 	const [tag, setTag] = useState<string | undefined>(undefined);
+	const cursor = useContext(Cursor);
 	const tagged = useMemo(
 		() => (tag === undefined ? [] : props.snapshot.notes.filter((note) => note.effectiveTags.includes(tag))),
 		[props.snapshot, tag],
@@ -566,11 +904,18 @@ function TagExplorer(props: BodyProps): ReactNode {
 		<div className={styles.split}>
 			<ul className={styles.tagList}>
 				{props.snapshot.tagCounts.map((row) => (
-					<li key={row.tag}>
+					<li
+						data-col={0}
+						data-cursor={cursor === `tag:${row.tag}` || undefined}
+						data-item={`tag:${row.tag}`}
+						data-tag-row={row.tag}
+						key={row.tag}
+					>
 						<button
 							aria-pressed={row.tag === tag}
 							className={styles.tagButton}
 							data-tag={row.tag}
+							tabIndex={-1}
 							onClick={() => setTag(row.tag)}
 							type="button"
 						>
@@ -588,9 +933,18 @@ function TagExplorer(props: BodyProps): ReactNode {
 						<div className={styles.columnHead}>{t("tagNotes", tag, tagged.length)}</div>
 						<ul className={styles.rows}>
 							{tagged.map((note) => (
-								<li className={styles.row} key={note.path}>
+								<li
+									className={styles.row}
+									data-col={1}
+									data-cursor={cursor === `note:${note.path}` || undefined}
+									data-item={`note:${note.path}`}
+									data-path={note.path}
+									data-title={note.title}
+									key={note.path}
+								>
 									<button
 										className={styles.rowMain}
+										tabIndex={-1}
 										onClick={() => props.onOpen(noteOf(props.snapshot, note.path, note.title))}
 										type="button"
 									>
@@ -660,10 +1014,19 @@ function ChatRow(
 	const { t } = useSay();
 	const { chat, action } = useChat(props);
 	const unlink = useAction(props.plain);
+	const atCursor = useAtCursor(`chat:${props.notePath}`);
 	return (
-		<li className={styles.row}>
+		<li
+			className={styles.row}
+			data-col={0}
+			data-cursor={atCursor}
+			data-item={`chat:${props.notePath}`}
+			data-path={props.notePath}
+			data-title={props.title}
+		>
 			<button
 				className={styles.rowMain}
+				tabIndex={-1}
 				onClick={() => props.onOpen(noteOf(props.snapshot, props.notePath, props.title))}
 				type="button"
 			>
@@ -676,6 +1039,7 @@ function ChatRow(
 					className={styles.link}
 					disabled={action.pending}
 					onClick={() => chat(props.notePath)}
+					tabIndex={-1}
 					type="button"
 				>
 					{props.hasSession ? t("openChat") : t("startChat")}
@@ -683,6 +1047,7 @@ function ChatRow(
 				<button
 					className={styles.link}
 					disabled={unlink.pending}
+					tabIndex={-1}
 					onClick={() =>
 						void unlink.run((ctx) => props.plain.unlinkNoteConversation({ relativePath: props.notePath }, ctx))
 					}

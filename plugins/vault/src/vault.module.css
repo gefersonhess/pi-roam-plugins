@@ -528,3 +528,51 @@
 	flex: 1 1 auto;
 	min-width: 0;
 }
+
+/* The keys: the item under the cursor, and the line at the foot that says what keys do (the leader's next keys while
+ * Space waits). */
+.dashboard:focus {
+	outline: none;
+}
+
+.dashboard [data-cursor] {
+	outline: 2px solid var(--v-link);
+	outline-offset: 1px;
+	border-radius: var(--v-corner-s);
+}
+
+.dashboard:not(:focus-within) .dashboard [data-cursor] {
+	outline-style: dashed;
+	outline-color: var(--v-line-2);
+}
+
+.item {
+	padding: 2px 4px;
+}
+
+.keys {
+	position: sticky;
+	inset-block-end: 0;
+	z-index: 1;
+	padding: 6px 10px;
+	border-top: 1px solid var(--v-line);
+	background: var(--v-canvas);
+	font-size: 12px;
+}
+
+.keys ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+	gap: 2px 16px;
+	margin: 4px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.keys kbd {
+	display: inline-block;
+	min-width: 1.4em;
+	font-family: var(--v-mono);
+	font-weight: 600;
+	text-align: center;
+}

@@ -57,7 +57,9 @@ export function NoteViewer({ workspace, machine, path, name, read, fallback, foc
 		if (!focus || !shown) return;
 		const own = box.current;
 		if (own === null || own.contains(document.activeElement)) return;
-		requestAnimationFrame(() => own.querySelector<HTMLElement>('article[tabindex="0"]:not([hidden]), [contenteditable="true"]')?.focus());
+		requestAnimationFrame(() =>
+			own.querySelector<HTMLElement>('article[tabindex="0"]:not([hidden]), [contenteditable="true"]')?.focus(),
+		);
 	}, [focus, shown]);
 	if (viewer === undefined) return fallback;
 	const View = viewer.component;
