@@ -12,7 +12,7 @@ import { FirstViewerHold } from "./first-viewer.ts";
 import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
 import { markdownPlugin } from "./plugin.ts";
-import { FocusMode, FoldOnOpen, ProseChecks, Typewriter, VimMode, ZenWhere } from "./preferences.ts";
+import { FocusMode, FoldOnOpen, JustifyText, ProseChecks, Typewriter, VimMode, ZenWhere } from "./preferences.ts";
 import { ProsePicker } from "./prose-picker.tsx";
 import { VimPicker } from "./vim-picker.tsx";
 import { VimrcSection } from "./vimrc-section.tsx";
@@ -41,6 +41,7 @@ export default defineFacet((_host, self) => {
 		component: FoldPicker,
 	});
 	for (const [preference, title, description, component] of [
+		[JustifyText, "justifyTitle", "justifyHint", JUSTIFY_PICKER],
 		[Typewriter, "typewriterTitle", "typewriterHint", TYPEWRITER_PICKER],
 		[FocusMode, "focusTitle", "focusHint", FOCUS_PICKER],
 		[ZenWhere, "zenTitle", "zenHint", ZEN_PICKER],
@@ -71,7 +72,11 @@ export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 });
 
-/** The writing modes' rows: Off or On, and where zen mode writes. */
+/** The rows of justified text and the writing modes: Off or On, and where zen mode writes. */
+const JUSTIFY_PICKER = choicePicker(JustifyText, [
+	{ value: "off", label: (t) => t("vimOff") },
+	{ value: "on", label: (t) => t("vimOn") },
+]);
 const TYPEWRITER_PICKER = choicePicker(Typewriter, [
 	{ value: "off", label: (t) => t("vimOff") },
 	{ value: "on", label: (t) => t("vimOn") },

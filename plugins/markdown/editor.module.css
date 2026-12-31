@@ -300,6 +300,14 @@ textarea.vimrcField {
 	font: var(--semantic-typography-ui-secondary);
 }
 
+.preview[data-justify="on"] :is(p, li):not(table *, [align], [align] *) {
+	text-align: justify;
+}
+
+.preview[data-justify="on"] li :is(h1, h2, h3, h4, h5, h6, pre, table) {
+	text-align: start;
+}
+
 .preview:focus {
 	outline: none;
 }

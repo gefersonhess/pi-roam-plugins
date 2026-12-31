@@ -1,6 +1,6 @@
 # Markdown
 
-![The Markdown editor open beside a session, with editable frontmatter properties and a table](images/editor.webp)
+![A note open in Read beside a session, with its frontmatter properties, a justified paragraph and a table](images/editor.webp)
 
 `gefersonhess.markdown`: a Markdown editor for Pi Roam. It opens `.md` files from a machine in the File pane, saves
 them as you type, and keeps the text exactly as written, so Neovim, Obsidian, git and agents keep working on the same
@@ -35,8 +35,9 @@ files.
 
 ## Settings
 
-Your settings → Preferences → Markdown editor: **Vim mode**, **Fold on open**, **Prose checks**. Your settings → **Vim settings**: the
-vimrc.
+Your settings → Preferences → Markdown editor: **Vim mode**, **Fold on open**, **Justify text**
+(paragraphs and lists in the preview line up at both edges; on by default), **Prose checks**.
+Your settings → **Vim settings**: the vimrc.
 
 ## Develop
 
