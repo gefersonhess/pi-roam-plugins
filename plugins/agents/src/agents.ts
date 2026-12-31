@@ -1,4 +1,4 @@
-import type { SelectionRowKey, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { SessionStatus } from "@earendil-works/pi-roam/v1/web/sessions";
 
 export type AgentState = "blocked" | "failed" | "done" | "working" | "idle";
@@ -7,7 +7,6 @@ export type AgentOrder = "grouped" | "priority";
 export type Agent = {
 	readonly session: WorkspaceId;
 	readonly name: string;
-	readonly project: WorkspaceId | undefined;
 	readonly place: string;
 	readonly state: AgentState;
 	readonly touchedAt: number;
@@ -20,20 +19,11 @@ export function agentState(status: SessionStatus, blocked: boolean): AgentState 
 	return status === "unread" ? "done" : status;
 }
 
-export function orderAgents(
-	agents: readonly Agent[],
-	order: AgentOrder,
-	ranking: readonly SelectionRowKey[],
-): readonly Agent[] {
-	const ranks = new Map<SelectionRowKey, number>(ranking.map((project, rank) => [project, rank]));
-	const rankOf = ({ project }: Agent) => (project === undefined ? undefined : ranks.get(project)) ?? ranking.length;
+export function orderAgents(agents: readonly Agent[], order: AgentOrder): readonly Agent[] {
 	return agents.toSorted(
 		order === "priority"
-			? (a, b) => PRIORITY[a.state] - PRIORITY[b.state] || rankOf(a) - rankOf(b) || b.touchedAt - a.touchedAt
+			? (a, b) => PRIORITY[a.state] - PRIORITY[b.state] || b.touchedAt - a.touchedAt
 			: (a, b) =>
-					rankOf(a) - rankOf(b) ||
-					a.place.localeCompare(b.place) ||
-					a.name.localeCompare(b.name) ||
-					a.session.localeCompare(b.session),
+					a.place.localeCompare(b.place) || a.name.localeCompare(b.name) || a.session.localeCompare(b.session),
 	);
 }

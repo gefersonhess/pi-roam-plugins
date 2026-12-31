@@ -57,8 +57,6 @@ it("the agents panel, by project, by priority and in the collapsed sidebar", asy
 
 	await at.press('[data-agents-panel] button[aria-label="Order: grouped"]');
 	await at.browser.wait(`document.querySelector("[data-agent-state]").dataset.agentState === "blocked"`);
-	await at.press('[data-agents-panel] button[aria-label="Prioritize Webshop"]');
-	await at.browser.wait(`document.querySelectorAll("[data-prioritized]").length === 3`);
 	await at.shot("priority", "[data-agents-panel]");
 
 	await at.press("[data-coding-rail-collapse]");

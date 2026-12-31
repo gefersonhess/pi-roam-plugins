@@ -60,8 +60,7 @@
 	display: grid;
 	grid-template-columns: 1.25rem minmax(0, 1fr);
 	column-gap: var(--semantic-dimension-space-gap-small);
-	padding: var(--semantic-dimension-space-padding-x-small) 2.5rem var(--semantic-dimension-space-padding-x-small)
-		var(--agents-inset);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--agents-inset);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 	text-decoration: none;
@@ -95,39 +94,6 @@
 
 .agent[data-agent-state="idle"] {
 	--agent-color: var(--semantic-color-icon-positive);
-}
-
-.row {
-	position: relative;
-}
-
-.star {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-end: 0;
-	inline-size: 2.5rem;
-	border: 0;
-	background: none;
-	color: var(--semantic-color-icon-secondary);
-	cursor: pointer;
-	opacity: 0;
-}
-
-.star:hover,
-.star[data-prioritized] {
-	color: var(--semantic-color-icon-primary);
-}
-
-.star[data-prioritized],
-.star:focus-visible,
-.row:hover .star {
-	opacity: 1;
-}
-
-@media (hover: none) {
-	.star {
-		opacity: 1;
-	}
 }
 
 .mark {

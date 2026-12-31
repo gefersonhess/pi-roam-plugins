@@ -35,20 +35,7 @@ Click the word at the panel's top right to switch. The choice is kept on this de
 - **grouped:** by project, then by name. Rows keep their place when a status changes.
 - **priority:** blocked first, then failed, done, working and idle. The newest comes first within each.
 
-### Prioritize a project
-
-Point at a row and click its star to prioritize the project it is in. On a phone the stars always show. All the
-project's conversations get a filled star and move ahead of the other projects':
-
-- in **grouped**, the project goes to the top of the panel;
-- in **priority**, its conversations come first within each status. A blocked conversation elsewhere still comes before
-  an idle one here.
-
-The project you starred last is on top, so to rank several, start with the least important. Click a filled star to put
-a project back. The ranking is yours alone and follows you to your other devices. It counts for conversations directly
-in the project, not in projects inside it.
-
-![The panel ordered by priority, the blocked conversation first and the Webshop project starred](images/priority.webp)
+![The panel ordered by priority, the blocked conversation first](images/priority.webp)
 
 ## Collapsed sidebar and phone
 

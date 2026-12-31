@@ -1,5 +1,5 @@
 import { Tooltip } from "@earendil-works/elanor-react";
-import { oneOf, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { oneOf } from "@earendil-works/pi-roam/v1";
 import { ErrorLine, plugin, useAction, useLinks, useMessages, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import { WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -7,7 +7,7 @@ import { messages } from "../messages.ts";
 import { agentsPlugin } from "../plugin.ts";
 import styles from "./agents.module.css";
 import { type Agent, type AgentOrder, type AgentState, orderAgents } from "./agents.ts";
-import { useAgents, useProjectRanking } from "./use-agents.ts";
+import { useAgents } from "./use-agents.ts";
 
 const Order = plugin(agentsPlugin.name).pageSlot<AgentOrder>("order", {
 	initial: "grouped",
@@ -20,7 +20,6 @@ export function AgentsPanel({ compact }: { readonly compact: boolean }) {
 	const { t } = useMessages(messages);
 	const agents = useAgents();
 	const [order, setOrder] = usePageSlot(Order);
-	const { ranking, prioritize, error } = useProjectRanking();
 	const more = useAction();
 	const route = useRoute();
 	const shown = route.kind === "target" || route.kind === "at" ? route.target.workspace : undefined;
@@ -40,20 +39,11 @@ export function AgentsPanel({ compact }: { readonly compact: boolean }) {
 				</div>
 			)}
 			{agents.kind === "failed" ? <ErrorLine text={agents.error} /> : null}
-			<ErrorLine text={error} />
 			{agents.kind === "ready" ? (
 				<ul className={styles["list"]}>
-					{orderAgents(agents.rows, order, ranking).map((agent) => (
-						<li className={styles["row"]} key={agent.session}>
+					{orderAgents(agents.rows, order).map((agent) => (
+						<li key={agent.session}>
 							<AgentLink agent={agent} compact={compact} current={agent.session === shown} />
-							{compact || agent.project === undefined || prioritize === undefined ? null : (
-								<PriorityStar
-									onChange={prioritize}
-									place={agent.place}
-									prioritized={ranking.includes(agent.project)}
-									project={agent.project}
-								/>
-							)}
 						</li>
 					))}
 					{agents.rows.length === 0 && !compact ? <li className={styles["none"]}>{t("none")}</li> : null}
@@ -121,33 +111,6 @@ function AgentLink({
 				</Tooltip.Positioner>
 			</Tooltip.Portal>
 		</Tooltip.Root>
-	);
-}
-
-function PriorityStar({
-	project,
-	place,
-	prioritized,
-	onChange,
-}: {
-	readonly project: WorkspaceId;
-	readonly place: string;
-	readonly prioritized: boolean;
-	readonly onChange: (project: WorkspaceId, prioritized: boolean) => void;
-}) {
-	const { t } = useMessages(messages);
-	const label = t(prioritized ? "unprioritize" : "prioritize", place);
-	return (
-		<button
-			aria-label={label}
-			className={styles["star"]}
-			data-prioritized={prioritized ? "" : undefined}
-			onClick={() => onChange(project, !prioritized)}
-			title={label}
-			type="button"
-		>
-			{prioritized ? "★" : "☆"}
-		</button>
 	);
 }
 

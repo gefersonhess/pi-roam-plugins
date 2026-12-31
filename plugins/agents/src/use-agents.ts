@@ -1,4 +1,4 @@
-import { MyMarks, PI_WORKSPACE, RequestInbox, RolePlaces, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { PI_WORKSPACE, RequestInbox, RolePlaces, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	PageConnection,
@@ -11,13 +11,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { markOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useState } from "react";
-import { Prioritized, PrioritizedAt, PrioritizedProjects, RecentAgents } from "../contract.ts";
+import { RecentAgents } from "../contract.ts";
 import { agentsPlugin } from "../plugin.ts";
 import { type Agent, agentState } from "./agents.ts";
 
 const INBOX_READ = ["revision"] as const;
 const INBOX_LIMIT = 100;
-const NO_READ = [] as const;
 const PLACES_READ = ["list"] as const;
 const ALL_SESSIONS = {
 	under: PI_WORKSPACE,
@@ -46,7 +45,6 @@ export function useAgents(): PagedHold<Agent> {
 			...rows.map((row) => ({
 				session: row.row,
 				name: row.name,
-				project: row.parent,
 				place: names.get(row.parent)?.name ?? "",
 				state: agentState(markOf(row), blocked.has(row.row)),
 				touchedAt: row.touchedAt,
@@ -54,38 +52,10 @@ export function useAgents(): PagedHold<Agent> {
 			...unlisted.flatMap(([session, raisedAt]) => {
 				const row = sessions.get(session);
 				if (row === undefined) return [];
-				const parent = row.path.at(-2);
-				return {
-					session,
-					name: row.name,
-					project: parent?.workspace,
-					place: parent?.name ?? "",
-					state: "blocked" as const,
-					touchedAt: raisedAt,
-				};
+				const place = row.path.at(-2)?.name ?? "";
+				return { session, name: row.name, place, state: "blocked" as const, touchedAt: raisedAt };
 			}),
 		],
-	};
-}
-
-/** The prioritized projects, the most important first, and `prioritize`: put one on top, or take it out. */
-export function useProjectRanking() {
-	const projects = useSelection(PrioritizedProjects, LIST);
-	const hold = useHeld(MyMarks, {}, NO_READ);
-	const held = hold.kind === "ready" ? hold.held : undefined;
-	const marks = held?.plain;
-	const action = useAction(held);
-	return {
-		ranking: projects.kind === "ready" ? projects.rows.map((row) => row.row) : [],
-		error: action.error,
-		prioritize:
-			marks &&
-			((project: WorkspaceId, prioritized: boolean) =>
-				void action.run(async (ctx) => {
-					const at = { workspace: project, row: project };
-					if (prioritized) await marks.set({ ...at, mark: PrioritizedAt.name, value: Date.now() }, ctx);
-					await marks.set({ ...at, mark: Prioritized.name, value: prioritized }, ctx);
-				})),
 	};
 }
 

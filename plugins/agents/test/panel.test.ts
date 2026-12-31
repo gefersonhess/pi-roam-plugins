@@ -107,36 +107,6 @@ it("shows done while the newest answer is unread", skip, async (t) => {
 	await waitRows(at, ["○ | Guide | idle · Docs", "○ | Checkout | idle · Shop", "○ | Search | idle · Shop"]);
 });
 
-it(
-	"puts prioritized projects first, the last one prioritized on top, and within a status by priority",
-	skip,
-	async (t) => {
-		const { at, shop, checkout, guide } = await world(t);
-		const checkoutRow = "○ | Checkout | idle · Shop";
-		const searchRow = "○ | Search | idle · Shop";
-		const guideRow = "○ | Guide | idle · Docs";
-		const star = async (label: string): Promise<void> =>
-			at.press(`[data-agents-panel] button[aria-label="${label}"]`);
-		await shop.open(checkout);
-		await waitRows(at, [guideRow, checkoutRow, searchRow]);
-		await star("Prioritize Shop");
-		await waitRows(at, [checkoutRow, searchRow, guideRow]);
-		await at.browser.reload();
-		await waitRows(at, [checkoutRow, searchRow, guideRow]);
-		await star("Prioritize Docs");
-		await waitRows(at, [guideRow, checkoutRow, searchRow]);
-		await star("Stop prioritizing Docs");
-		await waitRows(at, [checkoutRow, searchRow, guideRow]);
-
-		await report(at, checkout, "none", { ageMs: DAY_MS / 2 });
-		await report(at, guide, "none");
-		await at.press('[data-agents-panel] button[aria-label="Order: grouped"]');
-		await waitRows(at, [searchRow, checkoutRow, guideRow]);
-		await report(at, guide, "failed");
-		await waitRows(at, ["× | Guide | failed · Docs", searchRow, checkoutRow]);
-	},
-);
-
 it("stays in view when the sidebar scrolls or collapses, and a row opens its conversation", skip, async (t) => {
 	const { at, shop, checkout, search } = await world(t);
 	for (let n = 0; n < 25; n++) await shop.session(`Older ${n}`);

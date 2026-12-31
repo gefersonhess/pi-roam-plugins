@@ -77,7 +77,6 @@ See which conversation needs you. [Read more →](./agents)
   sidebar and the status marks stay.
 - **Five statuses:** blocked, failed, done, working and idle, for conversations in every project.
 - **Two orders:** by project, or by priority with the blocked ones first.
-- **Prioritized projects:** put the projects that matter most ahead of the others with a star.
 
 </div>
 <img src="../plugins/agents/images/priority.webp" alt="The agents panel ordered by priority">
