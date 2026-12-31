@@ -1,0 +1,69 @@
+# Vault
+
+![The Vault app: a folder of notes, its tasks on a board by status, a triage column first](images/dashboard.webp)
+
+Your Obsidian-style Markdown vault in Pi: its tasks on a board and a matrix, the open action items of its meetings, its
+notes and tags, and a chat per note. It reads and writes the Markdown files themselves, so Obsidian, Neovim and agents
+keep working on the same vault.
+
+## Set it up
+
+Open **Your settings → Preferences → Vault**:
+
+- **Vault folder:** a full path, or one starting with `~/` (default `~/notes`).
+- **Vault machine:** the machine the vault is on, by its name. Leave it empty for This device.
+
+You need Use on that machine. Then open the app from Home (the Vault tile) or ⌘K → **Open Vault**.
+
+## What it shows
+
+- **Tasks:** one note per task in `tasks/` (or any note with `type: task`), in
+  [TaskNotes](https://github.com/callumalpass/tasknotes) format. A column per status from TaskNotes' settings
+  (`.obsidian/plugins/tasknotes/data.json`), in their order. A task with no status or an unknown one (`draft`) goes to
+  **Triage** first. Change a task's status or priority on its card: only that frontmatter field changes.
+- **Matrix:** open tasks in four groups. Important is priority high or medium. Soon is due or scheduled within a week.
+- **Actions:** the unchecked `- [ ]` lines of meeting notes (`meetings/` or `type: meeting`), by meeting, newest
+  first. Ticking one ticks that line in the note.
+- **Notes:** every note, searchable by title, path and tag, and by folder.
+- **Tags:** each tag with its count. Pick one to see its notes, whether the tag comes from `tags` or `org_tags`, and
+  the `org_sections` it was migrated from.
+- **Chats:** the notes that have a chat.
+
+![The matrix: Do now, Schedule, Soon and Later](images/matrix.webp)
+
+![Open action items of a meeting note, each with a checkbox](images/actions.webp)
+
+![The tag explorer: #garden, with where each note's tag comes from](images/tags.webp)
+
+**New…** makes a note from one of five templates: task (`tasks/<slug>.md`), meeting (`meetings/<date>-<slug>.md`),
+note (`notes/<slug>.md`), interview (`interviews/<date>-<slug>.md`) and journal (`journal/<year>/<month>/<date>.md`).
+A file that exists already is never overwritten without asking. A journal entry goes into that day's file as a new
+`## HH:mm` section.
+
+## A chat per note
+
+**Chat** on a note opens its own session: working in the vault's folder, with the note open beside the chat in the
+File pane. A note gets a session only when you start one, and keeps that one.
+
+![A note's chat: the session on the left, the note in the Markdown editor on the right](images/chat.webp)
+
+The index of chats is `.obsidian/pi-roam-sessions.json` in the vault. Chats from the pi-obsidian plugin
+(`.obsidian/plugins/pi-agent/data.json`) show under **Chats**; starting one makes a Pi session for it.
+
+## In a session
+
+The **Vault** pane is in a session's **+** menu. Pressing a note there opens it in the File pane beside the chat.
+
+![The Vault pane beside a session's chat](images/pane.webp)
+
+## What it leaves out
+
+The scan skips hidden folders and these top-level folders: `own`, `templates`, `archive`, `source-context`, `wiki`,
+`dashboards`, `assets`, `Excalidraw`. Notes tagged `own` are left out too. Notes over 1 MB are skipped.
+
+## Limits
+
+- The board shows at most 5,000 notes.
+- A change made outside Pi shows within a second or two, while the app or pane is open. **Refresh** reads the vault
+  again.
+- It doesn't render notes. In the app, pressing a note shows its text; open its chat to edit it in the Markdown editor.

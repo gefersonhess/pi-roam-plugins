@@ -1,0 +1,17 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "gefersonhess.vault",
+	"version": "0.1.0",
+	"title": "Vault",
+	"description": "Your Markdown vault in Pi: tasks on a board and a matrix, meeting action items, notes, tags and where they come from, templates, and a chat per note.",
+	"icon": "menu_book",
+	"requires": [
+		"pi.coding",
+		"pi.commands",
+		"pi.environments",
+		"pi.files",
+		"pi.preferences",
+		"pi.sessions",
+		"pi.transcript"
+	]
+}
