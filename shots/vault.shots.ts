@@ -112,6 +112,8 @@ org_sections: [{"heading": "Soil tests", "line": 12, "timestamp": "<2026-10-04 S
 # Soil test results
 
 The east beds need lime.
+
+${Array.from({ length: 60 }, (_, i) => `Bed ${i + 1}: pH ${(6 + (i % 10) / 10).toFixed(1)}, needs ${i % 3 === 0 ? "lime" : "nothing"}.`).join("\n\n")}
 `,
 	"notes/volunteers.md": `---
 title: "Volunteer list"
@@ -237,6 +239,16 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	);
 	await at.reads("Order seeds for spring", "[data-vault-pane]");
 	await at.shot("pane");
+
+	// A note pressed in the pane opens in the File pane with the focus in it: j scrolls it in Read.
+	await at.press("[data-vault-pane] [role=tab]:nth-child(4)");
+	await at.press('[data-vault-pane] [data-note="notes/soil-tests.md"] button');
+	await at.browser.wait("document.activeElement?.matches('[data-markdown-editor] article')");
+	const scrolled =
+		"(() => { const e = document.activeElement; for (let a = e.parentElement; a; a = a.parentElement) { const o = getComputedStyle(a).overflowY; if ((o === 'auto' || o === 'scroll') && a.scrollHeight > a.clientHeight) return a.scrollTop; } return document.scrollingElement.scrollTop; })()";
+	const before = (await at.browser.evaluate(scrolled)) as number;
+	await key("j", "KeyJ");
+	await at.browser.wait(`${scrolled} > ${before}`);
 
 	// A write: an action item ticked in the pane is ticked in its meeting note, the rest of the note as it was.
 	await at.choose("Actions");
