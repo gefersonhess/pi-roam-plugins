@@ -1,0 +1,22 @@
+{
+	"name": "@gefersonhess/pi-roam-headline",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Names each conversation with a short written title and keeps it in sight above the chat.",
+	"license": "MIT",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-roam": {
+			"optional": true
+		}
+	}
+}
