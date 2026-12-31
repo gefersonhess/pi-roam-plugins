@@ -24,7 +24,7 @@ A new plugin isn't done until the site shows it. In the same change:
    its main features and a `Read more →` link.
 3. `site/.vitepress/config.ts`: a sidebar entry in the right group (add a group if none fits) and the plugin's name in
    `description`.
-4. Root `README.md`: a row in the Plugins table and the symlink line under Installation.
+4. Root `README.md`: a row in the Plugins table and the plugin's name under Installation.
 5. `shots/<name>.shots.ts`: the script that takes its pictures.
 
 Renaming or removing a plugin updates all of these too. Run `cd site && npm run build` and fix dead links before

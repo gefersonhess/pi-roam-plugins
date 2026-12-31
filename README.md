@@ -19,31 +19,15 @@ Portable Pi Roam plugins by `@gefersonhess`. See what each one does, with pictur
 
 ## Installation
 
-You can install these plugins directly from GitHub in Pi Roam or from a local checkout.
-
-### Option 1: Install from the Pi Roam Plugins UI
-1. Open the **Plugins** app in Pi Roam (click the Plugins icon in the top bar or run `Cmd+K` → **Plugins**).
-2. Click **Add plugin** and enter:
-   ```text
-   https://github.com/gefersonhess/pi-roam-plugins
-   ```
-3. Enable the plugins you want (`Vim`, `Workbench`, `LSP`, `Markdown`, `GitHub`) and click **Apply**.
-
-### Option 2: Install from a Local Checkout (Symlink)
-Clone the repository and symlink the plugin folders into your Pi Roam server's `plugins/` directory (`~/.config/pi/server/default/plugins/`):
+In Pi: **Plugins → Add plugin → `git:github.com/gefersonhess/pi-roam-plugins`**, or from a shell:
 
 ```sh
-git clone https://github.com/gefersonhess/pi-roam-plugins.git ~/Documents/github/pi-roam-plugins
-mkdir -p ~/.config/pi/server/default/plugins
-
-ln -sfn ~/Documents/github/pi-roam-plugins/plugins/vim ~/.config/pi/server/default/plugins/vim
-ln -sfn ~/Documents/github/pi-roam-plugins/plugins/workbench ~/.config/pi/server/default/plugins/workbench
-ln -sfn ~/Documents/github/pi-roam-plugins/plugins/lsp ~/.config/pi/server/default/plugins/lsp
-ln -sfn ~/Documents/github/pi-roam-plugins/plugins/markdown ~/.config/pi/server/default/plugins/markdown
-ln -sfn ~/Documents/github/pi-roam-plugins/plugins/github ~/.config/pi/server/default/plugins/github
-
-pi-roam apply
+pi-roam plugin install git:github.com/gefersonhess/pi-roam-plugins
 ```
+
+This installs all five plugins (`Vim`, `Workbench`, `Markdown`, `LSP`, `GitHub`) and checks for updates from `main`. Turn off any plugin you don't want on the Plugins page, or with `pi-roam plugin off gefersonhess.<name>`.
+
+Pi refuses this while one of these plugins is installed from a local folder, so remove any folder sources or symlinks first. Your data stays.
 
 ---
 

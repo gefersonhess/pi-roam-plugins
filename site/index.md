@@ -11,8 +11,7 @@ titleTemplate: false
 Five plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, edit Markdown files, let
 agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
 
-**[Install](/install#installation)** from `https://github.com/gefersonhess/pi-roam-plugins` in the Plugins app, or
-symlink a checkout.
+**[Install](/install#installation)** with `git:github.com/gefersonhess/pi-roam-plugins` in the Plugins app (`pi-roam plugin install git:github.com/gefersonhess/pi-roam-plugins`).
 
 <div class="plugins">
 <a href="./vim"><img src="../plugins/vim/images/which-key.webp" alt=""><strong>Vim</strong><span>Modal editing in the composer, a live Which-Key leader, jump hints, session switchers and keyboard answers to agent requests.</span></a>
