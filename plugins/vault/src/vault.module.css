@@ -493,6 +493,13 @@
 	background: var(--v-surface);
 }
 
+.viewer {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+}
+
 .text {
 	margin: 0;
 	font-family: var(--v-mono);

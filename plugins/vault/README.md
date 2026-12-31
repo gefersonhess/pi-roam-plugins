@@ -40,6 +40,13 @@ note (`notes/<slug>.md`), interview (`interviews/<date>-<slug>.md`) and journal 
 A file that exists already is never overwritten without asking. A journal entry goes into that day's file as a new
 `## HH:mm` section.
 
+## Reading a note
+
+Pressing a note in the app opens it beside the dashboard in the Markdown plugin's editor, in Read. Write and Both edit
+it there, and it saves as you type.
+
+![A note open beside the dashboard in the Markdown editor, in Read](images/preview.webp)
+
 ## A chat per note
 
 **Chat** on a note opens its own session: working in the vault's folder, with the note open beside the chat in the
@@ -66,4 +73,4 @@ The scan skips hidden folders and these top-level folders: `own`, `templates`, `
 - The board shows at most 5,000 notes.
 - A change made outside Pi shows within a second or two, while the app or pane is open. **Refresh** reads the vault
   again.
-- It doesn't render notes. In the app, pressing a note shows its text; open its chat to edit it in the Markdown editor.
+- Without the Markdown plugin (`gefersonhess.markdown`), a note pressed in the app shows as plain text.

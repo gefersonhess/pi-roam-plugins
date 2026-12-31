@@ -160,6 +160,11 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 
 	// A note's chat: its session, working in the vault's folder, the note in the File pane beside it.
 	await at.choose("Notes");
+	// A note pressed in the app opens beside the dashboard in the Markdown editor, in Read.
+	await at.press('[data-note="notes/soil-tests.md"] button');
+	await at.browser.wait("document.querySelector('[data-vault-preview] [data-markdown-editor]')");
+	await at.reads("The east beds need lime.", "[data-vault-preview]");
+	await at.shot("preview");
 	await at.press('[data-note="notes/soil-tests.md"] [data-vault-chat]');
 	await at.browser.wait("location.pathname.includes('~side/pi.files.file')");
 	await at.reads("Note: soil-tests");

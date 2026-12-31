@@ -18,6 +18,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { type NoteDetailDto, type StartNoteConversationResult, VaultApp, VaultController } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { type OpenedNote, VaultDashboard } from "./dashboard.tsx";
+import { NoteViewer } from "./note-viewer.tsx";
 import styles from "./vault.module.css";
 import { useVaultWhere, type VaultWhere } from "./where.ts";
 
@@ -140,7 +141,14 @@ function NotePreview({
 			{detail === undefined ? (
 				<div className={styles.note}>{t("loading")}</div>
 			) : (
-				<pre className={styles.text}>{detail.content}</pre>
+				<NoteViewer
+					fallback={<pre className={styles.text}>{detail.content}</pre>}
+					machine={where.machine}
+					name={note.relativePath.split("/").at(-1) ?? note.relativePath}
+					path={detail.fullPath}
+					read={async () => detail.content}
+					workspace={where.workspace}
+				/>
 			)}
 		</aside>
 	);
