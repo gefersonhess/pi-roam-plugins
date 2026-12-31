@@ -1,5 +1,7 @@
 # Markdown
 
+![The Markdown editor open beside a session, with editable frontmatter properties and a table](images/editor.webp)
+
 `gefersonhess.markdown`: a Markdown editor for Pi Roam. It opens `.md` files from a machine in the File pane, saves
 them as you type, and keeps the text exactly as written, so Neovim, Obsidian, git and agents keep working on the same
 files.

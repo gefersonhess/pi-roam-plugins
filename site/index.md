@@ -17,9 +17,9 @@ symlink a checkout.
 <div class="plugins">
 <a href="./vim"><img src="../plugins/vim/images/which-key.webp" alt=""><strong>Vim</strong><span>Modal editing in the composer, a live Which-Key leader, jump hints, session switchers and keyboard answers to agent requests.</span></a>
 <a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a focus signal for split panes.</span></a>
-<a href="./markdown"><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
+<a href="./markdown"><img src="../plugins/markdown/images/editor.webp" alt=""><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
-<a href="./github"><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
+<a href="./github"><img src="../plugins/github/images/settings.webp" alt=""><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
 </div>
 
 ## Vim

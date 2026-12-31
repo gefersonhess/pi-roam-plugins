@@ -1,5 +1,7 @@
 # GitHub
 
+![GitHub hosts settings showing configured github.com and GitHub Enterprise profiles](images/settings.webp)
+
 Multi-host GitHub connector for Pi Roam plugins. Configure any GitHub host (`github.com`, `ghe.example.com`, `github.example.org`), authenticate each host with either a Vault-sealed PAT or a login-shell environment variable (`ShellVariableFollowers` → `process.env`), and inspect live API rate limits from Settings. Tokens stay strictly server-side behind `contract.server.ts`.
 
 ## Prerequisites
