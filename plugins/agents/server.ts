@@ -1,7 +1,8 @@
 import { defineFacet } from "@earendil-works/pi-roam/v1";
-import { serveSelections } from "@earendil-works/pi-roam/v1/server";
-import { RecentAgents } from "./contract.ts";
+import { serveMarks, serveSelections } from "@earendil-works/pi-roam/v1/server";
+import { Prioritized, PrioritizedAt, PrioritizedProjects, RecentAgents } from "./contract.ts";
 
 export default defineFacet((host) => {
-	serveSelections(host, [RecentAgents]);
+	serveMarks(host, [Prioritized, PrioritizedAt]);
+	serveSelections(host, [RecentAgents, PrioritizedProjects]);
 });

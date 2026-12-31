@@ -8,6 +8,8 @@ export const messages = agentsPlugin.messages({
 		order: (order: string) => `Order: ${order}`,
 		none: "no agents running",
 		more: "more",
+		prioritize: (project: string) => `Prioritize ${project}`,
+		unprioritize: (project: string) => `Stop prioritizing ${project}`,
 		blocked: "blocked",
 		failed: "failed",
 		done: "done",
