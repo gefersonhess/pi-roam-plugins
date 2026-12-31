@@ -319,7 +319,9 @@ export function toggleSidePart(
 ): "closed" | "opened" {
 	const exactPane = `side:${part}` as PaneId;
 	const prefix = `side:${part}/`;
-	const existing = tabs.views.find((view) => view.pane === exactPane || view.pane.startsWith(prefix));
+	const existing = tabs.views.find(
+		(view) => view.pane === exactPane || view.pane.startsWith(prefix),
+	);
 	if (existing !== undefined) {
 		tabs.close([existing.pane]);
 		return "closed";
@@ -376,8 +378,14 @@ export function chooseNeighbourPane(
 		if (direction === "up" && dy >= -4) continue;
 		if (direction === "down" && dy <= 4) continue;
 
-		const primary = direction === "left" || direction === "right" ? Math.abs(dx) : Math.abs(dy);
-		const ortho = direction === "left" || direction === "right" ? Math.abs(dy) : Math.abs(dx);
+		const primary =
+			direction === "left" || direction === "right"
+				? Math.abs(dx)
+				: Math.abs(dy);
+		const ortho =
+			direction === "left" || direction === "right"
+				? Math.abs(dy)
+				: Math.abs(dx);
 		const score = primary + ortho * 2;
 		if (score < bestScore) {
 			bestScore = score;
@@ -395,7 +403,8 @@ export function resolveSessionStatus(
 	attention: "failed" | "needs-you" | "none" | "working" | undefined,
 	waitingWorkspaces: ReadonlySet<string>,
 ): SessionStatusKind {
-	if (waitingWorkspaces.has(workspace) || attention === "needs-you") return "waiting";
+	if (waitingWorkspaces.has(workspace) || attention === "needs-you")
+		return "waiting";
 	if (attention === "failed") return "failed";
 	if (attention === "working") return "working";
 	return "idle";
@@ -414,7 +423,9 @@ export function sessionStatusPriority(status: SessionStatusKind): number {
 	}
 }
 
-export function sessionStatusBadge(status: SessionStatusKind): string | undefined {
+export function sessionStatusBadge(
+	status: SessionStatusKind,
+): string | undefined {
 	switch (status) {
 		case "waiting":
 			return "Waiting";

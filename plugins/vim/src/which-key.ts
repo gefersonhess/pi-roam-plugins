@@ -1,5 +1,9 @@
 import type { KeyStep, KeySteps } from "@earendil-works/pi-roam/v1";
-import { type InsertLeaderKeyValue, type LeaderKeyValue, leaderDisplayLabel } from "./preferences.ts";
+import {
+	type InsertLeaderKeyValue,
+	type LeaderKeyValue,
+	leaderDisplayLabel,
+} from "./preferences.ts";
 
 export interface WhichKeyEntry {
 	readonly key: string;
@@ -30,7 +34,12 @@ const GROUP_TITLES: Readonly<Record<WhichKeyEntry["group"], string>> = {
 	agent: "Agent & Vim",
 };
 
-const GROUP_ORDER: readonly WhichKeyEntry["group"][] = ["session", "tools", "panes", "agent"];
+const GROUP_ORDER: readonly WhichKeyEntry["group"][] = [
+	"session",
+	"tools",
+	"panes",
+	"agent",
+];
 
 /**
  * Canonical Leader chord definitions for `<Space>` (Normal mode) and `Ctrl+Space` (Insert mode).
@@ -39,57 +48,309 @@ const GROUP_ORDER: readonly WhichKeyEntry["group"][] = ["session", "tools", "pan
  */
 export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	// Session, Project & Search
-	{ key: "space", displayKey: "SPC", label: "Switch session…", commandId: "gefersonhess.vim.switch-session", group: "session" },
-	{ key: "w", displayKey: "w / .", label: "Project / workstream / repo…", commandId: "gefersonhess.vim.switch-project", group: "session" },
-	{ key: "c", displayKey: "c", label: "New session", commandId: "pi.coding.new-session", group: "session" },
-	{ key: "/", displayKey: "/", label: "Search messages…", commandId: "pi.search.messages", group: "session" },
-	{ key: ";", displayKey: "; / :", label: "Command menu", commandId: "pi.commands.open", group: "session" },
-	{ key: "e", displayKey: "e", label: "Toggle sidebar", commandId: "pi.coding.show-sidebar", group: "session" },
-	{ key: "shift+a", displayKey: "A", label: "Archive session", commandId: "pi.sessions.archive", group: "session" },
-	{ key: "r", displayKey: "r", label: "Apply plugins", commandId: "pi.chrome.apply-plugins", group: "session" },
+	{
+		key: "space",
+		displayKey: "SPC",
+		label: "Switch session…",
+		commandId: "gefersonhess.vim.switch-session",
+		group: "session",
+	},
+	{
+		key: "w",
+		displayKey: "w / .",
+		label: "Project / workstream / repo…",
+		commandId: "gefersonhess.vim.switch-project",
+		group: "session",
+	},
+	{
+		key: "c",
+		displayKey: "c",
+		label: "New session",
+		commandId: "pi.coding.new-session",
+		group: "session",
+	},
+	{
+		key: "/",
+		displayKey: "/",
+		label: "Search messages…",
+		commandId: "pi.search.messages",
+		group: "session",
+	},
+	{
+		key: ";",
+		displayKey: "; / :",
+		label: "Command menu",
+		commandId: "pi.commands.open",
+		group: "session",
+	},
+	{
+		key: "e",
+		displayKey: "e",
+		label: "Toggle sidebar",
+		commandId: "pi.coding.show-sidebar",
+		group: "session",
+	},
+	{
+		key: "shift+a",
+		displayKey: "A",
+		label: "Archive session",
+		commandId: "pi.sessions.archive",
+		group: "session",
+	},
+	{
+		key: "r",
+		displayKey: "r",
+		label: "Apply plugins",
+		commandId: "pi.chrome.apply-plugins",
+		group: "session",
+	},
 
 	// Side Panes (formerly Herdr popups)
-	{ key: "g", displayKey: "g", label: "Changes (Git)", commandId: "gefersonhess.vim.toggle-changes", group: "tools" },
-	{ key: "t", displayKey: "t", label: "Terminal", commandId: "gefersonhess.vim.toggle-terminal", group: "tools" },
-	{ key: "f", displayKey: "f", label: "Files", commandId: "gefersonhess.vim.toggle-files", group: "tools" },
-	{ key: "v", displayKey: "v", label: "Trail review", commandId: "gefersonhess.vim.toggle-trail", group: "tools" },
-	{ key: "m", displayKey: "m", label: "Session Info", commandId: "gefersonhess.vim.toggle-info", group: "tools" },
+	{
+		key: "g",
+		displayKey: "g",
+		label: "Changes (Git)",
+		commandId: "gefersonhess.vim.toggle-changes",
+		group: "tools",
+	},
+	{
+		key: "t",
+		displayKey: "t",
+		label: "Terminal",
+		commandId: "gefersonhess.vim.toggle-terminal",
+		group: "tools",
+	},
+	{
+		key: "f",
+		displayKey: "f",
+		label: "Files",
+		commandId: "gefersonhess.vim.toggle-files",
+		group: "tools",
+	},
+	{
+		key: "v",
+		displayKey: "v",
+		label: "Trail review",
+		commandId: "gefersonhess.vim.toggle-trail",
+		group: "tools",
+	},
+	{
+		key: "m",
+		displayKey: "m",
+		label: "Session Info",
+		commandId: "gefersonhess.vim.toggle-info",
+		group: "tools",
+	},
 
 	// Panes & Tabs (Herdr / tmux)
-	{ key: "h", displayKey: "h", label: "Focus left", commandId: "pi.layout.focus-left", group: "panes" },
-	{ key: "j", displayKey: "j", label: "Focus down", commandId: "pi.layout.focus-down", group: "panes" },
-	{ key: "k", displayKey: "k", label: "Focus up", commandId: "pi.layout.focus-up", group: "panes" },
-	{ key: "l", displayKey: "l", label: "Focus right", commandId: "pi.layout.focus-right", group: "panes" },
-	{ key: "=", displayKey: "=", label: "Split right", commandId: "pi.layout.split-right", group: "panes" },
-	{ key: "-", displayKey: "-", label: "Split down", commandId: "pi.layout.split-down", group: "panes" },
-	{ key: "x", displayKey: "x", label: "Close pane", commandId: "pi.coding.close-side-panel", group: "panes" },
-	{ key: "z", displayKey: "z", label: "Zoom pane", commandId: "pi.layout.zoom", group: "panes" },
-	{ key: "p", displayKey: "p", label: "Previous tab", commandId: "pi.layout.previous-tab", group: "panes" },
-	{ key: "n", displayKey: "n", label: "Next tab", commandId: "pi.layout.next-tab", group: "panes" },
+	{
+		key: "h",
+		displayKey: "h",
+		label: "Focus left",
+		commandId: "pi.layout.focus-left",
+		group: "panes",
+	},
+	{
+		key: "j",
+		displayKey: "j",
+		label: "Focus down",
+		commandId: "pi.layout.focus-down",
+		group: "panes",
+	},
+	{
+		key: "k",
+		displayKey: "k",
+		label: "Focus up",
+		commandId: "pi.layout.focus-up",
+		group: "panes",
+	},
+	{
+		key: "l",
+		displayKey: "l",
+		label: "Focus right",
+		commandId: "pi.layout.focus-right",
+		group: "panes",
+	},
+	{
+		key: "=",
+		displayKey: "=",
+		label: "Split right",
+		commandId: "pi.layout.split-right",
+		group: "panes",
+	},
+	{
+		key: "-",
+		displayKey: "-",
+		label: "Split down",
+		commandId: "pi.layout.split-down",
+		group: "panes",
+	},
+	{
+		key: "x",
+		displayKey: "x",
+		label: "Close pane",
+		commandId: "pi.coding.close-side-panel",
+		group: "panes",
+	},
+	{
+		key: "z",
+		displayKey: "z",
+		label: "Zoom pane",
+		commandId: "pi.layout.zoom",
+		group: "panes",
+	},
+	{
+		key: "p",
+		displayKey: "p",
+		label: "Previous tab",
+		commandId: "pi.layout.previous-tab",
+		group: "panes",
+	},
+	{
+		key: "n",
+		displayKey: "n",
+		label: "Next tab",
+		commandId: "pi.layout.next-tab",
+		group: "panes",
+	},
 
 	// Agent & Vim
-	{ key: "a", displayKey: "a", label: "Change model…", commandId: "pi.providers.change-model", group: "agent" },
-	{ key: "shift+t", displayKey: "T", label: "Thinking level…", commandId: "pi.providers.thinking-level", group: "agent" },
-	{ key: "u", displayKey: "u", label: "Compact context…", commandId: "pi.transcript.compact", group: "agent" },
-	{ key: "s", displayKey: "s", label: "Stop agent run", commandId: "pi.transcript.stop-run", group: "agent" },
-	{ key: "i", displayKey: "i", label: "Focus composer", commandId: "gefersonhess.vim.focus-composer", group: "agent" },
-	{ key: "q", displayKey: "q (gr)", label: "Focus agent request", commandId: "gefersonhess.vim.focus-request", group: "agent" },
-	{ key: "o", displayKey: "o", label: "Jump hints", commandId: "gefersonhess.vim.jump-hints", group: "agent" },
-	{ key: "d", displayKey: "d (m)", label: "Annotate Pinpoint", commandId: "gefersonhess.vim.toggle-pinpoint", group: "agent" },
-	{ key: "shift+d", displayKey: "D", label: "Review notes", commandId: "gefersonhess.vim.review-notes", group: "agent" },
-	{ key: "y", displayKey: "y", label: "Yank code block", commandId: "gefersonhess.vim.yank-code", group: "agent" },
-	{ key: "shift+y", displayKey: "Y", label: "Yank answer", commandId: "gefersonhess.vim.yank-answer", group: "agent" },
-	{ key: "?", displayKey: "?", label: "Edit Vim keybindings…", commandId: "gefersonhess.vim.edit-keybindings", group: "agent" },
+	{
+		key: "a",
+		displayKey: "a",
+		label: "Change model…",
+		commandId: "pi.providers.change-model",
+		group: "agent",
+	},
+	{
+		key: "shift+t",
+		displayKey: "T",
+		label: "Thinking level…",
+		commandId: "pi.providers.thinking-level",
+		group: "agent",
+	},
+	{
+		key: "u",
+		displayKey: "u",
+		label: "Compact context…",
+		commandId: "pi.transcript.compact",
+		group: "agent",
+	},
+	{
+		key: "s",
+		displayKey: "s",
+		label: "Stop agent run",
+		commandId: "pi.transcript.stop-run",
+		group: "agent",
+	},
+	{
+		key: "i",
+		displayKey: "i",
+		label: "Focus composer",
+		commandId: "gefersonhess.vim.focus-composer",
+		group: "agent",
+	},
+	{
+		key: "q",
+		displayKey: "q (gr)",
+		label: "Focus agent request",
+		commandId: "gefersonhess.vim.focus-request",
+		group: "agent",
+	},
+	{
+		key: "o",
+		displayKey: "o",
+		label: "Jump hints",
+		commandId: "gefersonhess.vim.jump-hints",
+		group: "agent",
+	},
+	{
+		key: "d",
+		displayKey: "d (m)",
+		label: "Annotate Pinpoint",
+		commandId: "gefersonhess.vim.toggle-pinpoint",
+		group: "agent",
+	},
+	{
+		key: "shift+d",
+		displayKey: "D",
+		label: "Review notes",
+		commandId: "gefersonhess.vim.review-notes",
+		group: "agent",
+	},
+	{
+		key: "y",
+		displayKey: "y",
+		label: "Yank code block",
+		commandId: "gefersonhess.vim.yank-code",
+		group: "agent",
+	},
+	{
+		key: "shift+y",
+		displayKey: "Y",
+		label: "Yank answer",
+		commandId: "gefersonhess.vim.yank-answer",
+		group: "agent",
+	},
+	{
+		key: "?",
+		displayKey: "?",
+		label: "Edit Vim keybindings…",
+		commandId: "gefersonhess.vim.edit-keybindings",
+		group: "agent",
+	},
 ];
 
 const HIDDEN_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
-	{ key: ".", displayKey: ".", label: "Project / workstream / repo…", commandId: "gefersonhess.vim.switch-project", group: "session" },
-	{ key: "shift+;", displayKey: ":", label: "Command menu", commandId: "pi.commands.open", group: "session" },
-	{ key: "shift+/", displayKey: "?", label: "Edit Vim keybindings…", commandId: "gefersonhess.vim.edit-keybindings", group: "agent" },
-	{ key: "shift+h", displayKey: "H", label: "Move pane left", commandId: "pi.layout.move-left", group: "panes" },
-	{ key: "shift+j", displayKey: "J", label: "Move pane down", commandId: "pi.layout.move-down", group: "panes" },
-	{ key: "shift+k", displayKey: "K", label: "Move pane up", commandId: "pi.layout.move-up", group: "panes" },
-	{ key: "shift+l", displayKey: "L", label: "Move pane right", commandId: "pi.layout.move-right", group: "panes" },
+	{
+		key: ".",
+		displayKey: ".",
+		label: "Project / workstream / repo…",
+		commandId: "gefersonhess.vim.switch-project",
+		group: "session",
+	},
+	{
+		key: "shift+;",
+		displayKey: ":",
+		label: "Command menu",
+		commandId: "pi.commands.open",
+		group: "session",
+	},
+	{
+		key: "shift+/",
+		displayKey: "?",
+		label: "Edit Vim keybindings…",
+		commandId: "gefersonhess.vim.edit-keybindings",
+		group: "agent",
+	},
+	{
+		key: "shift+h",
+		displayKey: "H",
+		label: "Move pane left",
+		commandId: "pi.layout.move-left",
+		group: "panes",
+	},
+	{
+		key: "shift+j",
+		displayKey: "J",
+		label: "Move pane down",
+		commandId: "pi.layout.move-down",
+		group: "panes",
+	},
+	{
+		key: "shift+k",
+		displayKey: "K",
+		label: "Move pane up",
+		commandId: "pi.layout.move-up",
+		group: "panes",
+	},
+	{
+		key: "shift+l",
+		displayKey: "L",
+		label: "Move pane right",
+		commandId: "pi.layout.move-right",
+		group: "panes",
+	},
 	...Array.from({ length: 9 }, (_, i) => ({
 		key: String(i + 1),
 		displayKey: String(i + 1),
@@ -100,7 +361,9 @@ const HIDDEN_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	})),
 ];
 
-export function classifyCommandGroup(commandId: string): WhichKeyEntry["group"] {
+export function classifyCommandGroup(
+	commandId: string,
+): WhichKeyEntry["group"] {
 	if (
 		commandId.startsWith("gefersonhess.vim.toggle-changes") ||
 		commandId.startsWith("gefersonhess.vim.toggle-terminal") ||
@@ -110,7 +373,10 @@ export function classifyCommandGroup(commandId: string): WhichKeyEntry["group"] 
 	) {
 		return "tools";
 	}
-	if (commandId.startsWith("pi.layout.") || commandId === "pi.coding.close-side-panel") {
+	if (
+		commandId.startsWith("pi.layout.") ||
+		commandId === "pi.coding.close-side-panel"
+	) {
 		return "panes";
 	}
 	if (
@@ -139,9 +405,22 @@ function isLeaderFirstStep(
 		return true;
 	}
 	// Insert-mode leader chord (e.g. `ctrl+space`, `ctrl+;`, `alt+space`)
-	if (insertLeaderKey === "ctrl+space" && step.ctrl && !step.alt && name === "space") return true;
-	if (insertLeaderKey === "ctrl+;" && step.ctrl && !step.alt && name === ";") return true;
-	if (insertLeaderKey === "alt+space" && step.alt && !step.ctrl && name === "space") return true;
+	if (
+		insertLeaderKey === "ctrl+space" &&
+		step.ctrl &&
+		!step.alt &&
+		name === "space"
+	)
+		return true;
+	if (insertLeaderKey === "ctrl+;" && step.ctrl && !step.alt && name === ";")
+		return true;
+	if (
+		insertLeaderKey === "alt+space" &&
+		step.alt &&
+		!step.ctrl &&
+		name === "space"
+	)
+		return true;
 	// Also recognize default `ctrl+space` bindings declared by plugins
 	if (step.ctrl && !step.alt && name === "space") return true;
 	return false;
@@ -182,10 +461,15 @@ export function buildLiveLeaderEntries(
 	readonly visible: readonly WhichKeyEntry[];
 	readonly bySecondKey: ReadonlyMap<string, WhichKeyEntry>;
 } {
-	const adaptedDefaults: readonly WhichKeyEntry[] = DEFAULT_LEADER_ENTRIES.map((entry) =>
-		entry.key === "space" && leaderKey !== "space"
-			? { ...entry, key: leaderKey, displayKey: leaderDisplayLabel(leaderKey) }
-			: entry,
+	const adaptedDefaults: readonly WhichKeyEntry[] = DEFAULT_LEADER_ENTRIES.map(
+		(entry) =>
+			entry.key === "space" && leaderKey !== "space"
+				? {
+						...entry,
+						key: leaderKey,
+						displayKey: leaderDisplayLabel(leaderKey),
+					}
+				: entry,
 	);
 
 	if (byCommand === undefined || byCommand.size === 0) {
@@ -193,7 +477,9 @@ export function buildLiveLeaderEntries(
 		for (const entry of HIDDEN_LEADER_ENTRIES) map.set(entry.key, entry);
 		for (const entry of adaptedDefaults) map.set(entry.key, entry);
 		if (leaderKey !== "space") {
-			const switcher = adaptedDefaults.find((e) => e.commandId === "gefersonhess.vim.switch-session");
+			const switcher = adaptedDefaults.find(
+				(e) => e.commandId === "gefersonhess.vim.switch-session",
+			);
 			if (switcher !== undefined) map.set("space", switcher);
 		}
 		return { visible: adaptedDefaults, bySecondKey: map };
@@ -213,17 +499,24 @@ export function buildLiveLeaderEntries(
 			const rawSecondKey = secondStepToKey(second);
 			if (rawSecondKey === undefined) continue;
 			const secondKey =
-				rawSecondKey === "space" && commandId === "gefersonhess.vim.switch-session" && leaderKey !== "space"
+				rawSecondKey === "space" &&
+				commandId === "gefersonhess.vim.switch-session" &&
+				leaderKey !== "space"
 					? leaderKey
 					: rawSecondKey;
 			if (discoveredByKey.has(secondKey)) continue;
 
 			const preset =
 				defaultByCommandAndKey.get(`${commandId}:${secondKey}`) ??
-				adaptedDefaults.find((e) => e.commandId === commandId && e.args === bound.args);
+				adaptedDefaults.find(
+					(e) => e.commandId === commandId && e.args === bound.args,
+				);
 			const label = preset?.label ?? commandTitleOf(commandId) ?? commandId;
 			const group = preset?.group ?? classifyCommandGroup(commandId);
-			const displayKey = preset?.key === secondKey ? preset.displayKey : formatDisplayKey(secondKey);
+			const displayKey =
+				preset?.key === secondKey
+					? preset.displayKey
+					: formatDisplayKey(secondKey);
 
 			discoveredByKey.set(secondKey, {
 				key: secondKey,
@@ -243,8 +536,11 @@ export function buildLiveLeaderEntries(
 			// Check whether the user explicitly rebound this command to a different leader key.
 			const boundList = byCommand.get(entry.commandId);
 			const hasAnyLeaderChord =
-				boundList?.some((b) => b.steps.length === 2 && isLeaderFirstStep(b.steps[0], leaderKey, insertLeaderKey)) ??
-				false;
+				boundList?.some(
+					(b) =>
+						b.steps.length === 2 &&
+						isLeaderFirstStep(b.steps[0], leaderKey, insertLeaderKey),
+				) ?? false;
 			if (!hasAnyLeaderChord) {
 				discoveredByKey.set(entry.key, entry);
 			}

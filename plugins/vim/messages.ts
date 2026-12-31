@@ -37,11 +37,14 @@ export const messages = vimPlugin.messages({
 		editVimKeybindings: "Edit Vim keybindings…",
 		vimPreferencesGroup: "Vim",
 		leaderKeyTitle: "Leader key",
-		leaderKeyDescription: "Normal-mode key that opens the Which-Key leader menu.",
+		leaderKeyDescription:
+			"Normal-mode key that opens the Which-Key leader menu.",
 		insertLeaderKeyTitle: "Insert-mode leader chord",
-		insertLeaderKeyDescription: "Chord that opens the Which-Key leader menu from Insert mode or a terminal.",
+		insertLeaderKeyDescription:
+			"Chord that opens the Which-Key leader menu from Insert mode or a terminal.",
 		insertEscapeKeyTitle: "Insert-mode quick escape",
-		insertEscapeKeyDescription: "Two-key sequence that exits Insert mode when typed quickly.",
+		insertEscapeKeyDescription:
+			"Two-key sequence that exits Insert mode when typed quickly.",
 		leaderSpace: "Space (SPC)",
 		leaderComma: "Comma (,)",
 		leaderBackslash: "Backslash (\\)",

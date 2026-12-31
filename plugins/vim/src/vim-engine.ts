@@ -32,7 +32,11 @@ export interface KeyInput {
 
 export type VimEffect =
 	| { readonly kind: "none" }
-	| { readonly kind: "cursor"; readonly cursor: number; readonly selection?: readonly [number, number] }
+	| {
+			readonly kind: "cursor";
+			readonly cursor: number;
+			readonly selection?: readonly [number, number];
+	  }
 	| {
 			readonly kind: "edit";
 			readonly text: string;
@@ -69,7 +73,10 @@ const MAX_COUNT = 200;
  * Accumulates a numeric count prefix (`1..9` to start, `0..9` to continue), capped at `MAX_COUNT`.
  * Returns `undefined` when `token` is not a count digit (e.g. `0` with no prior count is the line-start motion).
  */
-export function accumulateCount(current: string, token: string): string | undefined {
+export function accumulateCount(
+	current: string,
+	token: string,
+): string | undefined {
 	if (!/^\d$/.test(token)) return undefined;
 	if (token === "0" && current === "") return undefined;
 	const next = Math.min(MAX_COUNT, Number(current + token));
@@ -90,7 +97,10 @@ function isWhitespace(ch: string | undefined): boolean {
 	return ch !== undefined && /[ \t\r\n]/.test(ch);
 }
 
-export function lineBoundsAt(text: string, pos: number): { readonly start: number; readonly end: number } {
+export function lineBoundsAt(
+	text: string,
+	pos: number,
+): { readonly start: number; readonly end: number } {
 	const clamped = Math.max(0, Math.min(text.length, pos));
 	const before = text.lastIndexOf("\n", clamped - 1);
 	const start = before === -1 ? 0 : before + 1;
@@ -99,7 +109,11 @@ export function lineBoundsAt(text: string, pos: number): { readonly start: numbe
 	return { start, end };
 }
 
-function nthLineBoundsFrom(text: string, pos: number, lineCount: number): { readonly start: number; readonly end: number } {
+function nthLineBoundsFrom(
+	text: string,
+	pos: number,
+	lineCount: number,
+): { readonly start: number; readonly end: number } {
 	let current = lineBoundsAt(text, pos);
 	for (let i = 1; i < lineCount; i++) {
 		if (current.end >= text.length) break;
@@ -108,7 +122,11 @@ function nthLineBoundsFrom(text: string, pos: number, lineCount: number): { read
 	return { start: lineBoundsAt(text, pos).start, end: current.end };
 }
 
-function firstNonBlank(text: string, lineStart: number, lineEnd: number): number {
+function firstNonBlank(
+	text: string,
+	lineStart: number,
+	lineEnd: number,
+): number {
 	let i = lineStart;
 	while (i < lineEnd && (text[i] === " " || text[i] === "\t")) {
 		i++;
@@ -148,7 +166,11 @@ function prevWordStart(text: string, pos: number): number {
 		i--;
 	}
 	const word = isWordChar(text[i]);
-	while (i > 0 && !isWhitespace(text[i - 1]) && isWordChar(text[i - 1]) === word) {
+	while (
+		i > 0 &&
+		!isWhitespace(text[i - 1]) &&
+		isWordChar(text[i - 1]) === word
+	) {
 		i--;
 	}
 	return i;
@@ -164,7 +186,11 @@ function wordEnd(text: string, pos: number): number {
 	}
 	if (i >= len) return len - 1;
 	const word = isWordChar(text[i]);
-	while (i + 1 < len && !isWhitespace(text[i + 1]) && isWordChar(text[i + 1]) === word) {
+	while (
+		i + 1 < len &&
+		!isWhitespace(text[i + 1]) &&
+		isWordChar(text[i + 1]) === word
+	) {
 		i++;
 	}
 	return i;
@@ -178,16 +204,23 @@ function moveVertical(text: string, pos: number, delta: -1 | 1): number {
 		const prevEnd = start - 1;
 		const prevBounds = lineBoundsAt(text, prevEnd);
 		const prevLen = prevBounds.end - prevBounds.start;
-		return prevLen === 0 ? prevBounds.start : prevBounds.start + Math.min(col, prevLen - 1);
+		return prevLen === 0
+			? prevBounds.start
+			: prevBounds.start + Math.min(col, prevLen - 1);
 	}
 	if (end >= text.length) return pos;
 	const nextStart = end + 1;
 	const nextBounds = lineBoundsAt(text, nextStart);
 	const nextLen = nextBounds.end - nextBounds.start;
-	return nextLen === 0 ? nextBounds.start : nextBounds.start + Math.min(col, nextLen - 1);
+	return nextLen === 0
+		? nextBounds.start
+		: nextBounds.start + Math.min(col, nextLen - 1);
 }
 
-function pushUndo(stack: readonly UndoSnapshot[], snapshot: UndoSnapshot): readonly UndoSnapshot[] {
+function pushUndo(
+	stack: readonly UndoSnapshot[],
+	snapshot: UndoSnapshot,
+): readonly UndoSnapshot[] {
 	const next = [...stack, snapshot];
 	return next.length > MAX_UNDO ? next.slice(next.length - MAX_UNDO) : next;
 }
@@ -212,7 +245,12 @@ function visualRange(
  * Pure Vim key step over `state` and `buffer`.
  * `leaderKey` defaults to `" "` (Space) and can be customized via the Vim preferences.
  */
-export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, leaderKey = " "): VimStepResult {
+export function stepVim(
+	state: VimState,
+	buffer: VimBuffer,
+	input: KeyInput,
+	leaderKey = " ",
+): VimStepResult {
 	const { text, cursor } = buffer;
 	const { key, ctrlKey = false, metaKey = false, altKey = false } = input;
 	const pendingCount = state.pendingCount ?? "";
@@ -228,7 +266,13 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 			const nextCursor = clampNormalCursor(text, cursor > 0 ? cursor - 1 : 0);
 			return {
 				handled: true,
-				state: { ...state, mode: "normal", pendingOp: "", pendingCount: "", anchor: null },
+				state: {
+					...state,
+					mode: "normal",
+					pendingOp: "",
+					pendingCount: "",
+					anchor: null,
+				},
 				effect: { kind: "cursor", cursor: nextCursor },
 			};
 		}
@@ -240,7 +284,10 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 		return {
 			handled: true,
 			state: { ...state, pendingOp: "", pendingCount: "" },
-			effect: { kind: "scroll-transcript", direction: key === "u" ? "up" : "down" },
+			effect: {
+				kind: "scroll-transcript",
+				direction: key === "u" ? "up" : "down",
+			},
 		};
 	}
 
@@ -252,11 +299,21 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 	// Visual & Visual-Line modes.
 	if (state.mode === "visual" || state.mode === "visual-line") {
 		const anchor = state.anchor ?? cursor;
-		if (key === "Escape" || (state.mode === "visual" && key === "v") || (state.mode === "visual-line" && key === "V")) {
+		if (
+			key === "Escape" ||
+			(state.mode === "visual" && key === "v") ||
+			(state.mode === "visual-line" && key === "V")
+		) {
 			const clamped = clampNormalCursor(text, cursor);
 			return {
 				handled: true,
-				state: { ...state, mode: "normal", pendingOp: "", pendingCount: "", anchor: null },
+				state: {
+					...state,
+					mode: "normal",
+					pendingOp: "",
+					pendingCount: "",
+					anchor: null,
+				},
 				effect: { kind: "cursor", cursor: clamped },
 			};
 		}
@@ -279,7 +336,14 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 			}
 		}
 		const n = resolveCount(pendingCount);
-		const moved = resolveMotionCounted(text, cursor, key, state.pendingOp, true, n);
+		const moved = resolveMotionCounted(
+			text,
+			cursor,
+			key,
+			state.pendingOp,
+			true,
+			n,
+		);
 		if (moved.kind === "pending") {
 			return {
 				handled: true,
@@ -295,7 +359,13 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				effect: { kind: "cursor", cursor: moved.to, selection: sel },
 			};
 		}
-		if (key === "d" || key === "x" || key === "c" || key === "s" || key === "y") {
+		if (
+			key === "d" ||
+			key === "x" ||
+			key === "c" ||
+			key === "s" ||
+			key === "y"
+		) {
 			const [from, to] = visualRange(text, state.mode, anchor, cursor);
 			const yanked = text.slice(from, to);
 			const linewise = state.mode === "visual-line";
@@ -315,8 +385,10 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				};
 			}
 			const nextText = text.slice(0, from) + text.slice(to);
-			const nextMode: VimMode = key === "c" || key === "s" ? "insert" : "normal";
-			const nextCursor = nextMode === "insert" ? from : clampNormalCursor(nextText, from);
+			const nextMode: VimMode =
+				key === "c" || key === "s" ? "insert" : "normal";
+			const nextCursor =
+				nextMode === "insert" ? from : clampNormalCursor(nextText, from);
 			return {
 				handled: true,
 				state: {
@@ -338,7 +410,11 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				},
 			};
 		}
-		return { handled: true, state: { ...state, pendingOp: "", pendingCount: "" }, effect: { kind: "none" } };
+		return {
+			handled: true,
+			state: { ...state, pendingOp: "", pendingCount: "" },
+			effect: { kind: "none" },
+		};
 	}
 
 	// Normal mode.
@@ -368,7 +444,11 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 
 	// Count prefix digits (e.g. 5j, 3w, 2dd, d2w).
 	const nextCount = accumulateCount(pendingCount, key);
-	if (nextCount !== undefined && state.pendingOp !== "g" && state.pendingOp !== "z") {
+	if (
+		nextCount !== undefined &&
+		state.pendingOp !== "g" &&
+		state.pendingOp !== "z"
+	) {
 		return {
 			handled: true,
 			state: { ...state, pendingCount: nextCount },
@@ -382,7 +462,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 	}
 
 	const n = resolveCount(pendingCount);
-	const clearCountState: VimState = pendingCount === "" ? state : { ...state, pendingCount: "" };
+	const clearCountState: VimState =
+		pendingCount === "" ? state : { ...state, pendingCount: "" };
 
 	// Enter Insert mode commands.
 	const bounds = lineBoundsAt(text, cursor);
@@ -394,7 +475,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				effect: { kind: "cursor", cursor },
 			};
 		case "a": {
-			const next = bounds.end === bounds.start ? cursor : Math.min(bounds.end, cursor + 1);
+			const next =
+				bounds.end === bounds.start ? cursor : Math.min(bounds.end, cursor + 1);
 			return {
 				handled: true,
 				state: { ...clearCountState, mode: "insert", pendingOp: "" },
@@ -416,7 +498,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				effect: { kind: "cursor", cursor: bounds.end },
 			};
 		case "o": {
-			const nextText = text.slice(0, bounds.end) + "\n" + text.slice(bounds.end);
+			const nextText =
+				text.slice(0, bounds.end) + "\n" + text.slice(bounds.end);
 			const nextCursor = bounds.end + 1;
 			return {
 				handled: true,
@@ -436,7 +519,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 			};
 		}
 		case "O": {
-			const nextText = text.slice(0, bounds.start) + "\n" + text.slice(bounds.start);
+			const nextText =
+				text.slice(0, bounds.start) + "\n" + text.slice(bounds.start);
 			const nextCursor = bounds.start;
 			return {
 				handled: true,
@@ -458,18 +542,40 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 		case "v":
 			return {
 				handled: true,
-				state: { ...clearCountState, mode: "visual", pendingOp: "", anchor: cursor },
-				effect: { kind: "cursor", cursor, selection: visualRange(text, "visual", cursor, cursor) },
+				state: {
+					...clearCountState,
+					mode: "visual",
+					pendingOp: "",
+					anchor: cursor,
+				},
+				effect: {
+					kind: "cursor",
+					cursor,
+					selection: visualRange(text, "visual", cursor, cursor),
+				},
 			};
 		case "V":
 			return {
 				handled: true,
-				state: { ...clearCountState, mode: "visual-line", pendingOp: "", anchor: cursor },
-				effect: { kind: "cursor", cursor, selection: visualRange(text, "visual-line", cursor, cursor) },
+				state: {
+					...clearCountState,
+					mode: "visual-line",
+					pendingOp: "",
+					anchor: cursor,
+				},
+				effect: {
+					kind: "cursor",
+					cursor,
+					selection: visualRange(text, "visual-line", cursor, cursor),
+				},
 			};
 		case "x": {
 			if (bounds.end === bounds.start) {
-				return { handled: true, state: clearCountState, effect: { kind: "none" } };
+				return {
+					handled: true,
+					state: clearCountState,
+					effect: { kind: "none" },
+				};
 			}
 			const at = clampNormalCursor(text, cursor);
 			const removeEnd = Math.min(bounds.end, at + n);
@@ -529,7 +635,8 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 			const deleted = text.slice(from, bounds.end);
 			const nextText = text.slice(0, from) + text.slice(bounds.end);
 			const nextMode: VimMode = key === "C" ? "insert" : "normal";
-			const nextCursor = nextMode === "insert" ? from : clampNormalCursor(nextText, from);
+			const nextCursor =
+				nextMode === "insert" ? from : clampNormalCursor(nextText, from);
 			return {
 				handled: true,
 				state: {
@@ -581,11 +688,17 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 		case "p":
 		case "P": {
 			if (state.register === "") {
-				return { handled: true, state: clearCountState, effect: { kind: "none" } };
+				return {
+					handled: true,
+					state: clearCountState,
+					effect: { kind: "none" },
+				};
 			}
 			if (state.registerLinewise) {
 				const insertAt = key === "p" ? bounds.end : bounds.start;
-				const repeated = Array.from({ length: n }, () => state.register).join("\n");
+				const repeated = Array.from({ length: n }, () => state.register).join(
+					"\n",
+				);
 				const piece = key === "p" ? "\n" + repeated : repeated + "\n";
 				const nextText = text.slice(0, insertAt) + piece + text.slice(insertAt);
 				const nextCursor = key === "p" ? insertAt + 1 : insertAt;
@@ -605,10 +718,17 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 				};
 			}
 			const insertAt =
-				key === "p" ? (bounds.end === bounds.start ? cursor : Math.min(bounds.end, cursor + 1)) : cursor;
+				key === "p"
+					? bounds.end === bounds.start
+						? cursor
+						: Math.min(bounds.end, cursor + 1)
+					: cursor;
 			const piece = state.register.repeat(n);
 			const nextText = text.slice(0, insertAt) + piece + text.slice(insertAt);
-			const nextCursor = clampNormalCursor(nextText, insertAt + Math.max(0, piece.length - 1));
+			const nextCursor = clampNormalCursor(
+				nextText,
+				insertAt + Math.max(0, piece.length - 1),
+			);
 			return {
 				handled: true,
 				state: {
@@ -627,7 +747,11 @@ export function stepVim(state: VimState, buffer: VimBuffer, input: KeyInput, lea
 		case "u": {
 			const last = state.undoStack.at(-1);
 			if (last === undefined) {
-				return { handled: true, state: clearCountState, effect: { kind: "none" } };
+				return {
+					handled: true,
+					state: clearCountState,
+					effect: { kind: "none" },
+				};
 			}
 			return {
 				handled: true,
@@ -701,7 +825,10 @@ function resolveMotionCounted(
 	if (pendingOp === "g") {
 		if (key === "g") {
 			const firstBounds = lineBoundsAt(text, 0);
-			return { kind: "moved", to: firstNonBlank(text, firstBounds.start, firstBounds.end) };
+			return {
+				kind: "moved",
+				to: firstNonBlank(text, firstBounds.start, firstBounds.end),
+			};
 		}
 		return { kind: "none" };
 	}
@@ -722,7 +849,12 @@ function resolveMotionCounted(
 	return movedAny ? { kind: "moved", to: at } : { kind: "none" };
 }
 
-function resolveSingleMotion(text: string, cursor: number, key: string, visual: boolean): MotionOutcome {
+function resolveSingleMotion(
+	text: string,
+	cursor: number,
+	key: string,
+	visual: boolean,
+): MotionOutcome {
 	const bounds = lineBoundsAt(text, cursor);
 	switch (key) {
 		case "h":
@@ -740,7 +872,10 @@ function resolveSingleMotion(text: string, cursor: number, key: string, visual: 
 		case "ArrowUp":
 			return { kind: "moved", to: moveVertical(text, cursor, -1) };
 		case "w":
-			return { kind: "moved", to: clampNormalCursor(text, nextWordStart(text, cursor)) };
+			return {
+				kind: "moved",
+				to: clampNormalCursor(text, nextWordStart(text, cursor)),
+			};
 		case "b":
 			return { kind: "moved", to: prevWordStart(text, cursor) };
 		case "e":
@@ -748,7 +883,10 @@ function resolveSingleMotion(text: string, cursor: number, key: string, visual: 
 		case "0":
 			return { kind: "moved", to: bounds.start };
 		case "^":
-			return { kind: "moved", to: firstNonBlank(text, bounds.start, bounds.end) };
+			return {
+				kind: "moved",
+				to: firstNonBlank(text, bounds.start, bounds.end),
+			};
 		case "$":
 			return {
 				kind: "moved",
@@ -756,14 +894,21 @@ function resolveSingleMotion(text: string, cursor: number, key: string, visual: 
 			};
 		case "G": {
 			const lastBounds = lineBoundsAt(text, text.length);
-			return { kind: "moved", to: firstNonBlank(text, lastBounds.start, lastBounds.end) };
+			return {
+				kind: "moved",
+				to: firstNonBlank(text, lastBounds.start, lastBounds.end),
+			};
 		}
 		default:
 			return { kind: "none" };
 	}
 }
 
-function handlePendingOperator(state: VimState, buffer: VimBuffer, key: string): VimStepResult {
+function handlePendingOperator(
+	state: VimState,
+	buffer: VimBuffer,
+	key: string,
+): VimStepResult {
 	const { text, cursor } = buffer;
 	const op = state.pendingOp;
 	const n = resolveCount(state.pendingCount ?? "");
@@ -776,7 +921,10 @@ function handlePendingOperator(state: VimState, buffer: VimBuffer, key: string):
 			return {
 				handled: true,
 				state: clearState,
-				effect: { kind: "cursor", cursor: firstNonBlank(text, firstBounds.start, firstBounds.end) },
+				effect: {
+					kind: "cursor",
+					cursor: firstNonBlank(text, firstBounds.start, firstBounds.end),
+				},
 			};
 		}
 		if (key === "t") {
@@ -839,10 +987,14 @@ function handlePendingOperator(state: VimState, buffer: VimBuffer, key: string):
 			};
 		}
 		// dd: remove the line span and its trailing or leading newline if present.
-		const removeFrom = span.end < text.length ? span.start : Math.max(0, span.start - 1);
+		const removeFrom =
+			span.end < text.length ? span.start : Math.max(0, span.start - 1);
 		const removeTo = span.end < text.length ? span.end + 1 : span.end;
 		const nextText = text.slice(0, removeFrom) + text.slice(removeTo);
-		const nextCursor = clampNormalCursor(nextText, Math.min(span.start, nextText.length));
+		const nextCursor = clampNormalCursor(
+			nextText,
+			Math.min(span.start, nextText.length),
+		);
 		return {
 			handled: true,
 			state: {
@@ -925,7 +1077,8 @@ function handlePendingOperator(state: VimState, buffer: VimBuffer, key: string):
 
 	const nextText = text.slice(0, from) + text.slice(to);
 	const nextMode: VimMode = op === "c" ? "insert" : "normal";
-	const nextCursor = nextMode === "insert" ? from : clampNormalCursor(nextText, from);
+	const nextCursor =
+		nextMode === "insert" ? from : clampNormalCursor(nextText, from);
 
 	return {
 		handled: true,

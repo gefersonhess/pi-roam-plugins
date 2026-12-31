@@ -40,8 +40,15 @@ import {
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
-import { type SessionTabs, useSessionTabs } from "@earendil-works/pi-roam/v1/web/coding";
-import { CommandGroup, CommandItem, useCommandMenuQuery } from "@earendil-works/pi-roam/v1/web/commands";
+import {
+	type SessionTabs,
+	useSessionTabs,
+} from "@earendil-works/pi-roam/v1/web/coding";
+import {
+	CommandGroup,
+	CommandItem,
+	useCommandMenuQuery,
+} from "@earendil-works/pi-roam/v1/web/commands";
 import {
 	appleDevice,
 	bindingsOf,
@@ -61,10 +68,17 @@ import {
 	usePreference,
 } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { messages } from "./messages.ts";
 import { vimPlugin } from "./plugin.ts";
-import { archiveSidebarRow, focusedSidebarRow } from "./src/sidebar-archive.ts";
 import {
 	AnnotateComment,
 	AnnotateQuestion,
@@ -97,10 +111,10 @@ import {
 	ScrollTop,
 	ScrollUp,
 	type SessionStatusKind,
-	sessionStatusBadge,
-	sessionStatusPriority,
 	SwitchAllSessions,
 	SwitchProject,
+	sessionStatusBadge,
+	sessionStatusPriority,
 	ToggleChanges,
 	ToggleFiles,
 	ToggleInfo,
@@ -111,7 +125,12 @@ import {
 	YankAnswer,
 	YankCode,
 } from "./src/commands.ts";
-import { collectHintTargets, type HintTarget, pressHintElement, topmostVisibleOverlay } from "./src/jump-hints.ts";
+import {
+	collectHintTargets,
+	type HintTarget,
+	pressHintElement,
+	topmostVisibleOverlay,
+} from "./src/jump-hints.ts";
 import {
 	INSERT_ESCAPE_KEYS,
 	INSERT_LEADER_KEYS,
@@ -139,7 +158,14 @@ import {
 	stepChoiceControlBeside,
 	writeInChoiceField,
 } from "./src/request-nav.ts";
-import { accumulateCount, INITIAL_VIM_STATE, resolveCount, stepVim, type VimState } from "./src/vim-engine.ts";
+import { archiveSidebarRow, focusedSidebarRow } from "./src/sidebar-archive.ts";
+import {
+	accumulateCount,
+	INITIAL_VIM_STATE,
+	resolveCount,
+	stepVim,
+	type VimState,
+} from "./src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
 	groupWhichKeyEntries,
@@ -293,7 +319,10 @@ function InsertLeaderKeyPicker(named: PreferenceControlProps) {
 		<PreferenceChoice
 			data={{ "data-preference-choice": InsertLeaderKey.name }}
 			onPick={set}
-			options={INSERT_LEADER_KEYS.map((value) => ({ value, label: labelFor(value) }))}
+			options={INSERT_LEADER_KEYS.map((value) => ({
+				value,
+				label: labelFor(value),
+			}))}
 			value={insertLeaderKey}
 			{...named}
 		/>
@@ -319,7 +348,10 @@ function InsertEscapeKeyPicker(named: PreferenceControlProps) {
 		<PreferenceChoice
 			data={{ "data-preference-choice": InsertEscapeKey.name }}
 			onPick={set}
-			options={INSERT_ESCAPE_KEYS.map((value) => ({ value, label: labelFor(value) }))}
+			options={INSERT_ESCAPE_KEYS.map((value) => ({
+				value,
+				label: labelFor(value),
+			}))}
 			value={insertEscapeKey}
 			{...named}
 		/>
@@ -329,8 +361,14 @@ function InsertEscapeKeyPicker(named: PreferenceControlProps) {
 function ModeBadgePill() {
 	const { t } = useMessages(messages);
 	const vimState = useSyncExternalStore(subscribeStore, () => store.vimState);
-	const inTerminal = useSyncExternalStore(subscribeStore, () => store.inTerminal);
-	const transcriptPending = useSyncExternalStore(subscribeStore, () => store.transcriptPending);
+	const inTerminal = useSyncExternalStore(
+		subscribeStore,
+		() => store.inTerminal,
+	);
+	const transcriptPending = useSyncExternalStore(
+		subscribeStore,
+		() => store.transcriptPending,
+	);
 	const toast = useSyncExternalStore(subscribeStore, () => store.toast);
 
 	const effectiveMode = inTerminal ? "terminal" : vimState.mode;
@@ -350,7 +388,9 @@ function ModeBadgePill() {
 	return (
 		<span className="pi-vim-badge" data-mode={effectiveMode} data-vim-badge="">
 			<span>{modeLabel}</span>
-			{pendingText !== "" ? <span className="pi-vim-op">{pendingText}</span> : null}
+			{pendingText !== "" ? (
+				<span className="pi-vim-op">{pendingText}</span>
+			) : null}
 			{toast !== null ? <span className="pi-vim-toast">{toast}</span> : null}
 		</span>
 	);
@@ -384,8 +424,14 @@ function VimPageHold() {
 	const [insertLeaderKey] = usePreference(InsertLeaderKey);
 	const [insertEscapeKey] = usePreference(InsertEscapeKey);
 	const tabs = useSyncExternalStore(subscribeStore, () => store.tabs);
-	const composersCount = useSyncExternalStore(subscribeStore, () => store.composersCount);
-	const inTerminal = useSyncExternalStore(subscribeStore, () => store.inTerminal);
+	const composersCount = useSyncExternalStore(
+		subscribeStore,
+		() => store.composersCount,
+	);
+	const inTerminal = useSyncExternalStore(
+		subscribeStore,
+		() => store.inTerminal,
+	);
 	const [leaderPending, setLeaderPending] = useState(false);
 	const [nativePending, setNativePending] = useState(false);
 	const [hints, setHints] = useState<readonly HintTarget[] | null>(null);
@@ -475,7 +521,13 @@ function VimPageHold() {
 	useCommand(FocusComposer, () => {
 		const prompt = findComposerPrompt();
 		if (prompt !== null) {
-			setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
+			setVimState({
+				...store.vimState,
+				mode: "insert",
+				pendingOp: "",
+				pendingCount: "",
+				anchor: null,
+			});
 			prompt.focus();
 			const transcriptPane = "transcript" as PaneId;
 			if (store.tabs !== undefined && store.tabs.shown !== transcriptPane) {
@@ -489,11 +541,21 @@ function VimPageHold() {
 
 	useCommand(FocusRequest, () => {
 		const prompt = findComposerPrompt();
-		if (prompt !== null && document.activeElement !== null && prompt.contains(document.activeElement)) {
+		if (
+			prompt !== null &&
+			document.activeElement !== null &&
+			prompt.contains(document.activeElement)
+		) {
 			prompt.blur();
 		}
 		if (store.vimState.mode !== "normal") {
-			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+			setVimState({
+				...store.vimState,
+				mode: "normal",
+				pendingOp: "",
+				pendingCount: "",
+				anchor: null,
+			});
 		}
 		if (!focusNextAgentRequest(document)) {
 			showToast(t("noOpenRequests"));
@@ -620,11 +682,21 @@ function VimPageHold() {
 				if (focusPaneInDirection(store.tabs, dir)) return true;
 			} else if (primaryId === vimPlugin.id("focus-request")) {
 				const prompt = findComposerPrompt();
-				if (prompt !== null && document.activeElement !== null && prompt.contains(document.activeElement)) {
+				if (
+					prompt !== null &&
+					document.activeElement !== null &&
+					prompt.contains(document.activeElement)
+				) {
 					prompt.blur();
 				}
 				if (store.vimState.mode !== "normal") {
-					setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+					setVimState({
+						...store.vimState,
+						mode: "normal",
+						pendingOp: "",
+						pendingCount: "",
+						anchor: null,
+					});
 				}
 				if (!focusNextAgentRequest(document)) {
 					showToast(t("noOpenRequests"));
@@ -642,8 +714,12 @@ function VimPageHold() {
 					});
 					return true;
 				}
-				if (!commandsAt(scopeAt).some((item) => item.command === primaryId)) scopeAt = findComposerPrompt();
-				if (scopeAt === null || !commandsAt(scopeAt).some((item) => item.command === primaryId)) {
+				if (!commandsAt(scopeAt).some((item) => item.command === primaryId))
+					scopeAt = findComposerPrompt();
+				if (
+					scopeAt === null ||
+					!commandsAt(scopeAt).some((item) => item.command === primaryId)
+				) {
 					showToast(t("noArchiveHere"));
 					return true;
 				}
@@ -680,19 +756,11 @@ function VimPageHold() {
 
 			// 0. Key recorder in Pi Roam's Keyboard Shortcuts UI: never intercept keys while recording a shortcut.
 			const active = document.activeElement;
-			if (active?.closest('[data-key-field], [data-keys-search="keys"]') != null) {
-				return;
-			}
-			// 0b. An element that owns its keys (`data-keys-own`: an editor with its own Vim) keeps every key, but the
-			// Insert-mode Leader chord (Ctrl+Space by default) and the key after it: that Leader works everywhere.
 			if (
-				active?.closest("[data-keys-own]") != null &&
-				!leaderPending &&
-				!(matchesInsertLeader(event, insertLeaderKey) && !event.repeat)
+				active?.closest('[data-key-field], [data-keys-search="keys"]') != null
 			) {
 				return;
 			}
-
 			// 1. Jump hints active: filter or activate hint badge.
 			if (hints !== null) {
 				if (event.key === "Escape") {
@@ -708,7 +776,13 @@ function VimPageHold() {
 					setHintInput((prev) => prev.slice(0, -1));
 					return;
 				}
-				if (event.key.length === 1 && /^[a-zA-Z]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+				if (
+					event.key.length === 1 &&
+					/^[a-zA-Z]$/.test(event.key) &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey
+				) {
 					event.preventDefault();
 					event.stopPropagation();
 					const nextInput = hintInput + event.key.toLowerCase();
@@ -717,7 +791,10 @@ function VimPageHold() {
 						setHints(null);
 						setHintInput("");
 						const tabEl = exact.element.closest<HTMLElement>("[data-pane-tab]");
-						if (tabEl !== null && exact.element.closest("[data-pane-close]") === null) {
+						if (
+							tabEl !== null &&
+							exact.element.closest("[data-pane-close]") === null
+						) {
 							const paneId = tabEl.dataset.paneTab as PaneId | undefined;
 							if (paneId !== undefined) {
 								focusSessionPane(store.tabs, paneId);
@@ -739,6 +816,17 @@ function VimPageHold() {
 				return;
 			}
 
+			// 1b. An element that owns its keys (`data-keys-own`: an editor with its own Vim, a dashboard with its own cursor)
+			// keeps every key but those of jump hints shown (above, so `f` works there too) and the Insert-mode Leader chord
+			// (Ctrl+Space by default) and the key after it: that Leader works everywhere.
+			if (
+				active?.closest("[data-keys-own]") != null &&
+				!leaderPending &&
+				!(matchesInsertLeader(event, insertLeaderKey) && !event.repeat)
+			) {
+				return;
+			}
+
 			// 2. Leader pending (<Space> or Ctrl+Space): dispatch second step.
 			if (leaderPending) {
 				// Held key (e.g. holding Space) does not trigger double-tap `<Leader><Space>`.
@@ -747,7 +835,12 @@ function VimPageHold() {
 					event.stopPropagation();
 					return;
 				}
-				if (event.key === "Shift" || event.key === "Control" || event.key === "Alt" || event.key === "Meta") {
+				if (
+					event.key === "Shift" ||
+					event.key === "Control" ||
+					event.key === "Alt" ||
+					event.key === "Meta"
+				) {
 					return;
 				}
 				event.preventDefault();
@@ -776,14 +869,24 @@ function VimPageHold() {
 			if (isTerm) {
 				if (terminalBackslashRef.current) {
 					terminalBackslashRef.current = false;
-					if (event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === "n") {
+					if (
+						event.ctrlKey &&
+						!event.metaKey &&
+						!event.altKey &&
+						event.key.toLowerCase() === "n"
+					) {
 						event.preventDefault();
 						event.stopPropagation();
 						leaveTerminalToNormal();
 						return;
 					}
 				}
-				if (event.ctrlKey && !event.metaKey && !event.altKey && event.key === "\\") {
+				if (
+					event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey &&
+					event.key === "\\"
+				) {
 					event.preventDefault();
 					event.stopPropagation();
 					terminalBackslashRef.current = true;
@@ -794,7 +897,9 @@ function VimPageHold() {
 			}
 
 			// 2a. Annotate Note Editor (`[data-annotate-editor]`): Tab / Shift+Tab cycles note kinds (Comment, Replace, Remove, Question).
-			const annotateEditor = document.querySelector<HTMLElement>("[data-annotate-editor]");
+			const annotateEditor = document.querySelector<HTMLElement>(
+				"[data-annotate-editor]",
+			);
 			if (
 				annotateEditor !== null &&
 				event.key === "Tab" &&
@@ -810,7 +915,9 @@ function VimPageHold() {
 			}
 
 			// 2a-bis. Annotate Selection Bar (`[data-annotate-bar]`): configurable keys (default c/r/d/x/q/?) pick the note kind on the selected text.
-			const annotateBar = document.querySelector<HTMLElement>("[data-annotate-bar]");
+			const annotateBar = document.querySelector<HTMLElement>(
+				"[data-annotate-bar]",
+			);
 			if (
 				annotateBar !== null &&
 				annotateEditor === null &&
@@ -828,7 +935,9 @@ function VimPageHold() {
 								? "question"
 								: mapKeyToAnnotateKind(event.key);
 				if (kind !== undefined) {
-					const askBtn = annotateBar.querySelector<HTMLElement>(`[data-annotate-ask="${kind}"]`);
+					const askBtn = annotateBar.querySelector<HTMLElement>(
+						`[data-annotate-ask="${kind}"]`,
+					);
 					if (askBtn !== null) {
 						event.preventDefault();
 						event.stopPropagation();
@@ -839,7 +948,11 @@ function VimPageHold() {
 			}
 
 			// 2b. Configured Insert-mode Leader chord (default Ctrl+Space) anywhere (including Composer Insert mode and Terminal) opens Leader / Which-Key.
-			if (!inOverlay && !event.repeat && matchesInsertLeader(event, insertLeaderKey)) {
+			if (
+				!inOverlay &&
+				!event.repeat &&
+				matchesInsertLeader(event, insertLeaderKey)
+			) {
 				event.preventDefault();
 				event.stopPropagation();
 				clearTranscriptPending();
@@ -854,11 +967,23 @@ function VimPageHold() {
 				!event.metaKey &&
 				!event.altKey &&
 				!event.shiftKey &&
-				(event.key === "h" || event.key === "j" || event.key === "k" || event.key === "l")
+				(event.key === "h" ||
+					event.key === "j" ||
+					event.key === "k" ||
+					event.key === "l")
 			) {
 				const dir: PaneDirection =
-					event.key === "h" ? "left" : event.key === "l" ? "right" : event.key === "k" ? "up" : "down";
-				if (focusPaneInDirection(store.tabs, dir) || runDispatchedCommand(`pi.layout.focus-${dir}`)) {
+					event.key === "h"
+						? "left"
+						: event.key === "l"
+							? "right"
+							: event.key === "k"
+								? "up"
+								: "down";
+				if (
+					focusPaneInDirection(store.tabs, dir) ||
+					runDispatchedCommand(`pi.layout.focus-${dir}`)
+				) {
 					event.preventDefault();
 					event.stopPropagation();
 					return;
@@ -876,7 +1001,9 @@ function VimPageHold() {
 				const delta = event.key === "ArrowLeft" ? -1 : 1;
 				if (
 					stepSessionTab(store.tabs, delta) ||
-					runDispatchedCommand(delta < 0 ? "pi.layout.previous-tab" : "pi.layout.next-tab")
+					runDispatchedCommand(
+						delta < 0 ? "pi.layout.previous-tab" : "pi.layout.next-tab",
+					)
 				) {
 					event.preventDefault();
 					event.stopPropagation();
@@ -888,7 +1015,9 @@ function VimPageHold() {
 			const choiceRoot = activeChoiceContainer(document);
 			const inMenu =
 				active?.closest('[role="menu"], [role="listbox"]') != null ||
-				topmostVisibleOverlay(document)?.matches('[role="menu"], [role="listbox"]') === true;
+				topmostVisibleOverlay(document)?.matches(
+					'[role="menu"], [role="listbox"]',
+				) === true;
 			const inCombobox = active?.closest('[role="combobox"]') != null;
 
 			if (inOverlay || choiceRoot !== null || inMenu || inCombobox) {
@@ -898,12 +1027,19 @@ function VimPageHold() {
 					!event.metaKey &&
 					!event.altKey &&
 					!event.shiftKey &&
-					(event.key === "j" || event.key === "n" || event.key === "k" || event.key === "p")
+					(event.key === "j" ||
+						event.key === "n" ||
+						event.key === "k" ||
+						event.key === "p")
 				) {
 					const down = event.key === "j" || event.key === "n";
 					event.preventDefault();
 					event.stopPropagation();
-					if (inCombobox || inMenu || active?.closest("[data-command-menu]") != null) {
+					if (
+						inCombobox ||
+						inMenu ||
+						active?.closest("[data-command-menu]") != null
+					) {
 						dispatchSyntheticArrow(down ? "ArrowDown" : "ArrowUp");
 					} else {
 						stepChoiceControl(down ? 1 : -1, document);
@@ -912,11 +1048,22 @@ function VimPageHold() {
 				}
 
 				// If typing inside a field of a request or dialog: `Escape` or `Ctrl+[` steps out onto its frame first.
-				if (isTypingControl(active) && !inCombobox && active !== prompt && choiceRoot !== null) {
+				if (
+					isTypingControl(active) &&
+					!inCombobox &&
+					active !== prompt &&
+					choiceRoot !== null
+				) {
 					const escapePair = insertEscapePair(insertEscapeKey);
-					if (escapePair !== null && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					if (
+						escapePair !== null &&
+						!event.ctrlKey &&
+						!event.metaKey &&
+						!event.altKey
+					) {
 						const [first, second] = escapePair;
-						const quick = performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
+						const quick =
+							performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
 						insertEscapeAtRef.current = 0;
 						if (event.key === second && quick) {
 							event.preventDefault();
@@ -939,7 +1086,13 @@ function VimPageHold() {
 				}
 
 				// Plain keys in a non-typing menu (`[role="menu"], [role="listbox"]`).
-				if (inMenu && !isTypingControl(active) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+				if (
+					inMenu &&
+					!isTypingControl(active) &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey
+				) {
 					if (transcriptGPending.current) {
 						transcriptGPending.current = false;
 						setTranscriptPending("");
@@ -986,7 +1139,12 @@ function VimPageHold() {
 				}
 
 				// Navigating choices inside an agent request or a dialog sheet (when not typing in a field).
-				if (choiceRoot !== null && !isTypingControl(active) && !event.metaKey && !event.altKey) {
+				if (
+					choiceRoot !== null &&
+					!isTypingControl(active) &&
+					!event.metaKey &&
+					!event.altKey
+				) {
 					if (event.ctrlKey && (event.key === "d" || event.key === "u")) {
 						event.preventDefault();
 						event.stopPropagation();
@@ -994,7 +1152,10 @@ function VimPageHold() {
 						return;
 					}
 					if (event.key === "Escape" || (event.ctrlKey && event.key === "[")) {
-						if (requestContaining(active) !== null && topmostVisibleOverlay(document) === undefined) {
+						if (
+							requestContaining(active) !== null &&
+							topmostVisibleOverlay(document) === undefined
+						) {
 							event.preventDefault();
 							event.stopPropagation();
 							focusPaneDom("transcript" as PaneId);
@@ -1060,7 +1221,11 @@ function VimPageHold() {
 							pickChoiceControl(document);
 							return;
 						case "Enter":
-							if (currentFocusedControl(document) !== null && (isOnFramedField(document) || requestContaining(active) !== null)) {
+							if (
+								currentFocusedControl(document) !== null &&
+								(isOnFramedField(document) ||
+									requestContaining(active) !== null)
+							) {
 								event.preventDefault();
 								event.stopPropagation();
 								pressOrSubmitChoiceControl(document);
@@ -1093,15 +1258,25 @@ function VimPageHold() {
 			}
 
 			// 3. Inside the Composer prompt: run Vim state machine (plus optional quick `jk`/`kj`/`jj` insert escape).
-			if (prompt !== null && active !== null && (active === prompt || prompt.contains(active))) {
+			if (
+				prompt !== null &&
+				active !== null &&
+				(active === prompt || prompt.contains(active))
+			) {
 				if (prompt.hasAttribute("data-popup-open")) {
 					return;
 				}
-				if (store.vimState.mode === "insert" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+				if (
+					store.vimState.mode === "insert" &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey
+				) {
 					const escapePair = insertEscapePair(insertEscapeKey);
 					if (escapePair !== null) {
 						const [first, second] = escapePair;
-						const quick = performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
+						const quick =
+							performance.now() - insertEscapeAtRef.current <= INSERT_ESCAPE_MS;
 						insertEscapeAtRef.current = 0;
 						if (event.key === second && quick) {
 							event.preventDefault();
@@ -1146,10 +1321,19 @@ function VimPageHold() {
 
 				switch (stepped.effect.kind) {
 					case "cursor":
-						applyDomCursor(prompt, stepped.effect.cursor, stepped.effect.selection);
+						applyDomCursor(
+							prompt,
+							stepped.effect.cursor,
+							stepped.effect.selection,
+						);
 						break;
 					case "edit":
-						applyDomEdit(prompt, stepped.effect.replaceRange, stepped.effect.insertText, stepped.effect.cursor);
+						applyDomEdit(
+							prompt,
+							stepped.effect.replaceRange,
+							stepped.effect.insertText,
+							stepped.effect.cursor,
+						);
 						break;
 					case "leader":
 						if (!event.repeat) {
@@ -1161,7 +1345,9 @@ function VimPageHold() {
 						break;
 					case "switch-tab":
 						runDispatchedCommand(
-							stepped.effect.direction === "prev" ? "pi.layout.previous-tab" : "pi.layout.next-tab",
+							stepped.effect.direction === "prev"
+								? "pi.layout.previous-tab"
+								: "pi.layout.next-tab",
 						);
 						break;
 					case "focus-request":
@@ -1207,7 +1393,12 @@ function VimPageHold() {
 				return;
 			}
 
-			if (event.key === leaderEventKey(leaderKey) && !event.shiftKey && transcriptCountRef.current === "" && !transcriptGPending.current) {
+			if (
+				event.key === leaderEventKey(leaderKey) &&
+				!event.shiftKey &&
+				transcriptCountRef.current === "" &&
+				!transcriptGPending.current
+			) {
 				event.preventDefault();
 				event.stopPropagation();
 				if (!event.repeat) {
@@ -1261,7 +1452,10 @@ function VimPageHold() {
 
 			if (inSidebar || inFileTree) {
 				if (!transcriptGPending.current) {
-					const nextCount = accumulateCount(transcriptCountRef.current, event.key);
+					const nextCount = accumulateCount(
+						transcriptCountRef.current,
+						event.key,
+					);
 					if (nextCount !== undefined) {
 						event.preventDefault();
 						transcriptCountRef.current = nextCount;
@@ -1282,7 +1476,13 @@ function VimPageHold() {
 				}
 
 				// `dd` on a sidebar row: archive it (through the row's own menu, so only where the rail offers Archive).
-				if (inSidebar && event.key === "d" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+				if (
+					inSidebar &&
+					event.key === "d" &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey
+				) {
 					event.preventDefault();
 					clearTranscriptPending();
 					if (!sidebarDPending.current) {
@@ -1307,7 +1507,8 @@ function VimPageHold() {
 						event.preventDefault();
 						clearTranscriptPending();
 						if (inSidebar) stepSidebarRow(n);
-						else for (let i = 0; i < n; i++) dispatchSyntheticArrow("ArrowDown");
+						else
+							for (let i = 0; i < n; i++) dispatchSyntheticArrow("ArrowDown");
 						return;
 					case "k":
 						event.preventDefault();
@@ -1354,7 +1555,10 @@ function VimPageHold() {
 
 			// 4c. Count prefixes in transcript/pane Normal mode (e.g. `5j`, `3k`, `2}`).
 			if (!transcriptGPending.current) {
-				const nextCount = accumulateCount(transcriptCountRef.current, event.key);
+				const nextCount = accumulateCount(
+					transcriptCountRef.current,
+					event.key,
+				);
 				if (nextCount !== undefined) {
 					event.preventDefault();
 					transcriptCountRef.current = nextCount;
@@ -1467,7 +1671,9 @@ function VimPageHold() {
 			if (!(target instanceof Element)) return;
 			setInTerminal(target.closest("[data-terminal-input]") !== null);
 			if (target.closest("[data-pane-kept]") !== null) return;
-			const paneBody = target.closest<HTMLElement>("[data-pane-body][data-pane]");
+			const paneBody = target.closest<HTMLElement>(
+				"[data-pane-body][data-pane]",
+			);
 			const domPane = paneBody?.dataset.pane as PaneId | undefined;
 			if (domPane !== undefined && isTextField(target)) {
 				if (store.tabs !== undefined && store.tabs.shown !== domPane) {
@@ -1477,10 +1683,22 @@ function VimPageHold() {
 			const prompt = findComposerPrompt();
 			if (prompt !== null && (target === prompt || prompt.contains(target))) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
+					setVimState({
+						...store.vimState,
+						mode: "insert",
+						pendingOp: "",
+						pendingCount: "",
+						anchor: null,
+					});
 				}
 			} else if (prompt !== null && store.vimState.mode !== "normal") {
-				setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+				setVimState({
+					...store.vimState,
+					mode: "normal",
+					pendingOp: "",
+					pendingCount: "",
+					anchor: null,
+				});
 			}
 		};
 
@@ -1493,16 +1711,37 @@ function VimPageHold() {
 			if (prompt === null) return;
 			if (target === prompt || prompt.contains(target)) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
+					setVimState({
+						...store.vimState,
+						mode: "insert",
+						pendingOp: "",
+						pendingCount: "",
+						anchor: null,
+					});
 				}
 				return;
 			}
 			const field = target.closest("[data-composer-field]");
-			if (field !== null && field.contains(prompt) && target.closest('button, a, input, [role="button"], [role="menuitem"]') === null) {
+			if (
+				field !== null &&
+				field.contains(prompt) &&
+				target.closest(
+					'button, a, input, [role="button"], [role="menuitem"]',
+				) === null
+			) {
 				if (store.vimState.mode !== "insert") {
-					setVimState({ ...store.vimState, mode: "insert", pendingOp: "", pendingCount: "", anchor: null });
+					setVimState({
+						...store.vimState,
+						mode: "insert",
+						pendingOp: "",
+						pendingCount: "",
+						anchor: null,
+					});
 				}
-				if (document.activeElement !== prompt && !prompt.contains(document.activeElement)) {
+				if (
+					document.activeElement !== prompt &&
+					!prompt.contains(document.activeElement)
+				) {
 					requestAnimationFrame(() => {
 						prompt.focus();
 					});
@@ -1535,7 +1774,7 @@ function VimPageHold() {
 			window.removeEventListener("click", onTabClick, true);
 		};
 	}, [
-		 hints,
+		hints,
 		hintInput,
 		insertEscapeKey,
 		insertLeaderKey,
@@ -1558,7 +1797,10 @@ function VimPageHold() {
 		t,
 	]);
 
-	const sections = useMemo(() => groupWhichKeyEntries(liveLeader.visible), [liveLeader.visible]);
+	const sections = useMemo(
+		() => groupWhichKeyEntries(liveLeader.visible),
+		[liveLeader.visible],
+	);
 	const showWhichKey = leaderPending || nativePending;
 	const showCornerBadge = composersCount === 0 || inTerminal;
 	const leaderHeaderHint =
@@ -1578,7 +1820,11 @@ function VimPageHold() {
 				: null}
 			{showWhichKey
 				? createPortal(
-						<aside aria-label={t("whichKeyTitle")} className="pi-vim-which-key" data-vim-which-key="">
+						<aside
+							aria-label={t("whichKeyTitle")}
+							className="pi-vim-which-key"
+							data-vim-which-key=""
+						>
 							<div className="pi-vim-which-key-header">
 								<span>
 									{t("whichKeyTitle")} ({leaderHeaderHint})
@@ -1588,11 +1834,17 @@ function VimPageHold() {
 							<div className="pi-vim-which-key-grid">
 								{sections.map((section) => (
 									<div key={section.group}>
-										<div className="pi-vim-which-key-group-title">{section.title}</div>
+										<div className="pi-vim-which-key-group-title">
+											{section.title}
+										</div>
 										{section.entries.map((entry) => (
 											<div className="pi-vim-which-key-row" key={entry.key}>
-												<kbd className="pi-vim-which-key-cap">{entry.displayKey}</kbd>
-												<span className="pi-vim-which-key-label">{entry.label}</span>
+												<kbd className="pi-vim-which-key-cap">
+													{entry.displayKey}
+												</kbd>
+												<span className="pi-vim-which-key-label">
+													{entry.label}
+												</span>
 											</div>
 										))}
 									</div>
@@ -1615,7 +1867,9 @@ function VimPageHold() {
 									>
 										{hintInput.length > 0 ? (
 											<>
-												<span className="pi-vim-hint-matched">{hint.label.slice(0, hintInput.length)}</span>
+												<span className="pi-vim-hint-matched">
+													{hint.label.slice(0, hintInput.length)}
+												</span>
 												<span>{hint.label.slice(hintInput.length)}</span>
 											</>
 										) : (
@@ -1632,12 +1886,22 @@ function VimPageHold() {
 }
 
 function findComposerPrompt(): HTMLElement | null {
-	return document.querySelector<HTMLElement>('[role="textbox"][contenteditable="true"]');
+	return document.querySelector<HTMLElement>(
+		'[role="textbox"][contenteditable="true"]',
+	);
 }
 
-function dispatchSyntheticArrow(key: "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight" | "Home" | "End"): void {
+function dispatchSyntheticArrow(
+	key: "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight" | "Home" | "End",
+): void {
 	document.activeElement?.dispatchEvent(
-		new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, composed: true }),
+		new KeyboardEvent("keydown", {
+			key,
+			code: key,
+			bubbles: true,
+			cancelable: true,
+			composed: true,
+		}),
 	);
 }
 
@@ -1651,7 +1915,9 @@ function neighbourSidebarRow(row: HTMLElement): HTMLElement | null {
 
 function visibleSidebarRows(): HTMLElement[] {
 	return Array.from(
-		document.querySelectorAll<HTMLElement>("[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])"),
+		document.querySelectorAll<HTMLElement>(
+			"[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])",
+		),
 	).filter((el) => {
 		const rect = el.getBoundingClientRect();
 		return rect.width > 0 && rect.height > 0;
@@ -1660,7 +1926,9 @@ function visibleSidebarRows(): HTMLElement[] {
 
 function stepSidebarRow(delta: number | "first" | "last"): boolean {
 	const rows = Array.from(
-		document.querySelectorAll<HTMLElement>("[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])"),
+		document.querySelectorAll<HTMLElement>(
+			"[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])",
+		),
 	).filter((el) => {
 		const rect = el.getBoundingClientRect();
 		return rect.width > 0 && rect.height > 0;
@@ -1690,14 +1958,22 @@ function leaveTerminalToNormal(): void {
 	}
 	setInTerminal(false);
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+		setVimState({
+			...store.vimState,
+			mode: "normal",
+			pendingOp: "",
+			pendingCount: "",
+			anchor: null,
+		});
 	}
 }
 
 function stepConversationMessage(delta: number): void {
 	const container = findActiveScrollContainer();
 	const root = container ?? document;
-	const messagesList = Array.from(root.querySelectorAll<HTMLElement>("[data-row-key]")).filter((el) => {
+	const messagesList = Array.from(
+		root.querySelectorAll<HTMLElement>("[data-row-key]"),
+	).filter((el) => {
 		const rect = el.getBoundingClientRect();
 		return rect.width > 0 && rect.height > 0;
 	});
@@ -1714,14 +1990,27 @@ function stepConversationMessage(delta: number): void {
 			break;
 		}
 	}
-	const targetIndex = Math.max(0, Math.min(messagesList.length - 1, currentIndex + delta));
-	messagesList[targetIndex]?.scrollIntoView({ block: "start", behavior: "smooth" });
+	const targetIndex = Math.max(
+		0,
+		Math.min(messagesList.length - 1, currentIndex + delta),
+	);
+	messagesList[targetIndex]?.scrollIntoView({
+		block: "start",
+		behavior: "smooth",
+	});
 }
 
 type AnnotateNoteKind = "comment" | "replace" | "remove" | "question";
-const ANNOTATE_NOTE_KINDS: readonly AnnotateNoteKind[] = ["comment", "replace", "remove", "question"];
+const ANNOTATE_NOTE_KINDS: readonly AnnotateNoteKind[] = [
+	"comment",
+	"replace",
+	"remove",
+	"question",
+];
 
-export function mapKeyToAnnotateKind(key: string): AnnotateNoteKind | undefined {
+export function mapKeyToAnnotateKind(
+	key: string,
+): AnnotateNoteKind | undefined {
 	switch (key) {
 		case "c":
 			return "comment";
@@ -1750,17 +2039,34 @@ function toggleAnnotatePinpoint(): boolean {
 	if (btn === null) return false;
 	const wasActive = btn.dataset.annotatePinpoint === "on";
 	const prompt = findComposerPrompt();
-	if (prompt !== null && document.activeElement !== null && (document.activeElement === prompt || prompt.contains(document.activeElement))) {
+	if (
+		prompt !== null &&
+		document.activeElement !== null &&
+		(document.activeElement === prompt ||
+			prompt.contains(document.activeElement))
+	) {
 		prompt.blur();
 	}
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+		setVimState({
+			...store.vimState,
+			mode: "normal",
+			pendingOp: "",
+			pendingCount: "",
+			anchor: null,
+		});
 	}
 	btn.click();
 	if (!wasActive) {
 		requestAnimationFrame(() => {
 			if (document.querySelector("[data-annotate-target]") === null) {
-				document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }));
+				document.dispatchEvent(
+					new KeyboardEvent("keydown", {
+						key: "j",
+						bubbles: true,
+						cancelable: true,
+					}),
+				);
 			}
 		});
 	}
@@ -1771,7 +2077,13 @@ function openAnnotateReview(): boolean {
 	const btn = document.querySelector<HTMLElement>("[data-annotate-notes]");
 	if (btn === null) return false;
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+		setVimState({
+			...store.vimState,
+			mode: "normal",
+			pendingOp: "",
+			pendingCount: "",
+			anchor: null,
+		});
 	}
 	btn.click();
 	return true;
@@ -1780,7 +2092,9 @@ function openAnnotateReview(): boolean {
 function triggerAnnotateKindAction(kind: AnnotateNoteKind): boolean {
 	const bar = document.querySelector<HTMLElement>("[data-annotate-bar]");
 	if (bar !== null) {
-		const askBtn = bar.querySelector<HTMLElement>(`[data-annotate-ask="${kind}"]`);
+		const askBtn = bar.querySelector<HTMLElement>(
+			`[data-annotate-ask="${kind}"]`,
+		);
 		if (askBtn !== null) {
 			askBtn.click();
 			return true;
@@ -1793,11 +2107,19 @@ function triggerAnnotateKindAction(kind: AnnotateNoteKind): boolean {
 }
 
 function openVimKeybindingsSettings(): void {
-	openModalRoute(MeModalRoute, meRoute.format({ kind: "section", name: "keys" }));
+	openModalRoute(
+		MeModalRoute,
+		meRoute.format({ kind: "section", name: "keys" }),
+	);
 	requestAnimationFrame(() => {
-		const input = document.querySelector<HTMLInputElement>('[data-keys-search] input, [data-keys-editor] input[type="search"], [data-keys-editor] input');
+		const input = document.querySelector<HTMLInputElement>(
+			'[data-keys-search] input, [data-keys-editor] input[type="search"], [data-keys-editor] input',
+		);
 		if (input !== null) {
-			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			const setter = Object.getOwnPropertyDescriptor(
+				HTMLInputElement.prototype,
+				"value",
+			)?.set;
 			setter?.call(input, "Vim");
 			input.dispatchEvent(new Event("input", { bubbles: true }));
 			input.focus();
@@ -1807,13 +2129,29 @@ function openVimKeybindingsSettings(): void {
 
 function triggerPinpointWithKind(kind: AnnotateNoteKind): boolean {
 	if (document.querySelector("[data-annotate-target]") === null) {
-		document.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, cancelable: true }));
+		document.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "j",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
 	}
-	document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	document.dispatchEvent(
+		new KeyboardEvent("keydown", {
+			key: "Enter",
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
 	requestAnimationFrame(() => {
-		const editor = document.querySelector<HTMLElement>("[data-annotate-editor]");
+		const editor = document.querySelector<HTMLElement>(
+			"[data-annotate-editor]",
+		);
 		if (editor === null) return;
-		const item = editor.querySelector<HTMLElement>(`[data-annotate-kind="${kind}"]`);
+		const item = editor.querySelector<HTMLElement>(
+			`[data-annotate-kind="${kind}"]`,
+		);
 		item?.click();
 		const textarea = editor.querySelector<HTMLTextAreaElement>("textarea");
 		textarea?.focus();
@@ -1864,9 +2202,14 @@ function isInsideOverlay(element: Element | null): boolean {
 	);
 }
 
-function getEffectiveFocusedPane(tabs: SessionTabs | undefined): PaneId | undefined {
+function getEffectiveFocusedPane(
+	tabs: SessionTabs | undefined,
+): PaneId | undefined {
 	const active = document.activeElement;
-	if (active instanceof Element && active.closest("[data-pane-kept]") === null) {
+	if (
+		active instanceof Element &&
+		active.closest("[data-pane-kept]") === null
+	) {
 		const paneBody = active.closest<HTMLElement>("[data-pane-body][data-pane]");
 		const domPane = paneBody?.dataset.pane as PaneId | undefined;
 		if (domPane !== undefined) return domPane;
@@ -1879,13 +2222,19 @@ function getEffectiveFocusedPane(tabs: SessionTabs | undefined): PaneId | undefi
 
 function focusPaneDom(targetPane: PaneId): void {
 	const attempt = (): boolean => {
-		const tabEl = document.querySelector<HTMLElement>(`[data-pane-tab="${CSS.escape(targetPane)}"]`);
+		const tabEl = document.querySelector<HTMLElement>(
+			`[data-pane-tab="${CSS.escape(targetPane)}"]`,
+		);
 		tabEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
-		const body = document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(targetPane)}"]`);
+		const body = document.querySelector<HTMLElement>(
+			`[data-pane-body][data-pane="${CSS.escape(targetPane)}"]`,
+		);
 		if (body === null) return false;
 
-		const termInput = body.querySelector<HTMLElement>("[data-terminal-input]:not([readonly])");
+		const termInput = body.querySelector<HTMLElement>(
+			"[data-terminal-input]:not([readonly])",
+		);
 		if (termInput !== null) {
 			termInput.focus({ preventScroll: true });
 			return document.activeElement === termInput;
@@ -1904,16 +2253,30 @@ function focusPaneDom(targetPane: PaneId): void {
 	requestAnimationFrame(tick);
 }
 
-function focusSessionPane(tabs: SessionTabs | undefined, targetPane: PaneId): boolean {
+function focusSessionPane(
+	tabs: SessionTabs | undefined,
+	targetPane: PaneId,
+): boolean {
 	const active = document.activeElement;
 	if (active instanceof HTMLElement && active !== document.body) {
-		const currentBody = active.closest<HTMLElement>("[data-pane-body][data-pane]");
-		if (currentBody?.dataset.pane !== targetPane || active.closest("[data-pane-tab]") !== null) {
+		const currentBody = active.closest<HTMLElement>(
+			"[data-pane-body][data-pane]",
+		);
+		if (
+			currentBody?.dataset.pane !== targetPane ||
+			active.closest("[data-pane-tab]") !== null
+		) {
 			active.blur();
 		}
 	}
 	if (store.vimState.mode !== "normal") {
-		setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+		setVimState({
+			...store.vimState,
+			mode: "normal",
+			pendingOp: "",
+			pendingCount: "",
+			anchor: null,
+		});
 	}
 	tabs?.show(targetPane);
 	focusPaneDom(targetPane);
@@ -1928,7 +2291,10 @@ function stepSessionTab(tabs: SessionTabs | undefined, delta: -1 | 1): boolean {
 	return focusSessionPane(tabs, nextPane);
 }
 
-function goToSessionTab(tabs: SessionTabs | undefined, index1Based: number): boolean {
+function goToSessionTab(
+	tabs: SessionTabs | undefined,
+	index1Based: number,
+): boolean {
 	if (tabs === undefined) return false;
 	const targetPane = resolveNthTabPane(tabs, index1Based);
 	if (targetPane === undefined) return false;
@@ -1936,7 +2302,9 @@ function goToSessionTab(tabs: SessionTabs | undefined, index1Based: number): boo
 }
 
 function collectVisiblePaneBoxes(): PaneBox[] {
-	const elements = Array.from(document.querySelectorAll<HTMLElement>("[data-pane-body][data-pane]"));
+	const elements = Array.from(
+		document.querySelectorAll<HTMLElement>("[data-pane-body][data-pane]"),
+	);
 	const boxes: PaneBox[] = [];
 	for (const el of elements) {
 		const pane = el.dataset.pane as PaneId | undefined;
@@ -1954,11 +2322,18 @@ function collectVisiblePaneBoxes(): PaneBox[] {
 	return boxes;
 }
 
-function focusPaneInDirection(tabs: SessionTabs | undefined, direction: PaneDirection): boolean {
+function focusPaneInDirection(
+	tabs: SessionTabs | undefined,
+	direction: PaneDirection,
+): boolean {
 	const boxes = collectVisiblePaneBoxes();
 	const currentPane = getEffectiveFocusedPane(tabs);
 	if (boxes.length <= 1) {
-		if ((direction === "left" || direction === "right") && tabs !== undefined && tabs.views.length > 1) {
+		if (
+			(direction === "left" || direction === "right") &&
+			tabs !== undefined &&
+			tabs.views.length > 1
+		) {
 			return stepSessionTab(tabs, direction === "left" ? -1 : 1);
 		}
 		return false;
@@ -1973,7 +2348,13 @@ function runToggleSidePart(tabs: SessionTabs, part: string): void {
 	if (outcome === "opened") {
 		const paneId = `side:${part}` as PaneId;
 		if (store.vimState.mode !== "normal") {
-			setVimState({ ...store.vimState, mode: "normal", pendingOp: "", pendingCount: "", anchor: null });
+			setVimState({
+				...store.vimState,
+				mode: "normal",
+				pendingOp: "",
+				pendingCount: "",
+				anchor: null,
+			});
 		}
 		focusPaneDom(paneId);
 	} else {
@@ -1987,7 +2368,9 @@ function runToggleSidePart(tabs: SessionTabs, part: string): void {
 function isScrollableElement(el: HTMLElement): boolean {
 	if (el.scrollHeight <= el.clientHeight + 4) return false;
 	const overflowY = window.getComputedStyle(el).overflowY;
-	return overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+	return (
+		overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay"
+	);
 }
 
 function findScrollContainerIn(root: HTMLElement): HTMLElement | null {
@@ -2025,7 +2408,9 @@ function findActiveScrollContainer(): HTMLElement | null {
 	}
 	const currentPane = getEffectiveFocusedPane(store.tabs);
 	if (currentPane !== undefined) {
-		const body = document.querySelector<HTMLElement>(`[data-pane-body][data-pane="${CSS.escape(currentPane)}"]`);
+		const body = document.querySelector<HTMLElement>(
+			`[data-pane-body][data-pane="${CSS.escape(currentPane)}"]`,
+		);
 		if (body !== null) {
 			const inBody = findScrollContainerIn(body);
 			if (inBody !== null) return inBody;
@@ -2039,14 +2424,19 @@ function findActiveScrollContainer(): HTMLElement | null {
 			node = node.parentElement;
 		}
 	}
-	return document.querySelector<HTMLElement>('[data-coding-area] [style*="overflow"]');
+	return document.querySelector<HTMLElement>(
+		'[data-coding-area] [style*="overflow"]',
+	);
 }
 
 function scrollActivePaneByHalfPage(direction: "up" | "down"): void {
 	const container = findActiveScrollContainer();
 	if (container === null) return;
 	const delta = Math.max(120, Math.round(container.clientHeight * 0.5));
-	container.scrollBy({ top: direction === "up" ? -delta : delta, behavior: "smooth" });
+	container.scrollBy({
+		top: direction === "up" ? -delta : delta,
+		behavior: "smooth",
+	});
 }
 
 function scrollActivePaneLines(lines: number): void {
@@ -2058,17 +2448,24 @@ function scrollActivePaneLines(lines: number): void {
 function scrollActivePaneToEdge(edge: "top" | "bottom"): void {
 	const container = findActiveScrollContainer();
 	if (container === null) return;
-	container.scrollTo({ top: edge === "top" ? 0 : container.scrollHeight, behavior: "smooth" });
+	container.scrollTo({
+		top: edge === "top" ? 0 : container.scrollHeight,
+		behavior: "smooth",
+	});
 }
 
 function findLatestCodeText(): string | null {
-	const blocks = Array.from(document.querySelectorAll<HTMLElement>("pre code, pre"));
+	const blocks = Array.from(
+		document.querySelectorAll<HTMLElement>("pre code, pre"),
+	);
 	const last = blocks.at(-1);
 	return last?.textContent?.trim() ? last.textContent : null;
 }
 
 function findLatestAnswerText(): string | null {
-	const regions = Array.from(document.querySelectorAll<HTMLElement>("[data-selectable]"));
+	const regions = Array.from(
+		document.querySelectorAll<HTMLElement>("[data-selectable]"),
+	);
 	const last = regions.at(-1);
 	return last?.textContent?.trim() ? last.textContent : null;
 }
@@ -2103,7 +2500,10 @@ function readDomBuffer(prompt: HTMLElement): { text: string; cursor: number } {
 	return { text, cursor: text.length };
 }
 
-function resolveDomPoint(prompt: HTMLElement, targetOffset: number): { node: Node; offset: number } {
+function resolveDomPoint(
+	prompt: HTMLElement,
+	targetOffset: number,
+): { node: Node; offset: number } {
 	const nodes = collectTextNodes(prompt);
 	if (nodes.length === 0) {
 		return { node: prompt, offset: 0 };
@@ -2119,7 +2519,11 @@ function resolveDomPoint(prompt: HTMLElement, targetOffset: number): { node: Nod
 	return { node: last, offset: last.data.length };
 }
 
-function applyDomCursor(prompt: HTMLElement, cursor: number, selection?: readonly [number, number]): void {
+function applyDomCursor(
+	prompt: HTMLElement,
+	cursor: number,
+	selection?: readonly [number, number],
+): void {
 	const sel = window.getSelection();
 	if (sel === null) return;
 	if (selection !== undefined) {
@@ -2209,14 +2613,24 @@ function AllSessionsSwitchPage() {
 
 	if (places.kind === "loading" || places.kind === "unavailable") return null;
 	if (places.kind === "failed") {
-		return <CommandGroup title={messages.message("errorText", errorText(places.error))}>{null}</CommandGroup>;
+		return (
+			<CommandGroup
+				title={messages.message("errorText", errorText(places.error))}
+			>
+				{null}
+			</CommandGroup>
+		);
 	}
 
 	const trimmed = query.trim();
 	const ranked = places.held.data.list.rows
 		.filter((row) => row.name !== "")
 		.map((row) => {
-			const status = resolveSessionStatus(row.workspace, row.activity?.attention, waitingWorkspaces);
+			const status = resolveSessionStatus(
+				row.workspace,
+				row.activity?.attention,
+				waitingWorkspaces,
+			);
 			const priority = sessionStatusPriority(status);
 			const badge = sessionStatusBadge(status);
 			const placeHint =
@@ -2226,12 +2640,20 @@ function AllSessionsSwitchPage() {
 							.map((part) => part.name)
 							.join(" / ")
 					: undefined;
-			const hintParts = [badge, placeHint].filter((part): part is string => part !== undefined && part !== "");
+			const hintParts = [badge, placeHint].filter(
+				(part): part is string => part !== undefined && part !== "",
+			);
 			const hint = hintParts.length === 0 ? undefined : hintParts.join(" · ");
 			const titleScore = rankLabel(trimmed, row.name);
 			const hintScore = hint === undefined ? 0 : rankLabel(trimmed, hint);
 			const combinedScore =
-				trimmed === "" ? 1 : Math.max(titleScore, hintScore, rankLabel(trimmed, `${hint ?? ""} ${row.name}`));
+				trimmed === ""
+					? 1
+					: Math.max(
+							titleScore,
+							hintScore,
+							rankLabel(trimmed, `${hint ?? ""} ${row.name}`),
+						);
 			return {
 				row,
 				status,
@@ -2243,10 +2665,17 @@ function AllSessionsSwitchPage() {
 			};
 		})
 		.filter(({ score }) => score > 0)
-		.sort((a, b) => a.priority - b.priority || b.score - a.score || b.touchedAt - a.touchedAt);
+		.sort(
+			(a, b) =>
+				a.priority - b.priority ||
+				b.score - a.score ||
+				b.touchedAt - a.touchedAt,
+		);
 
 	const waitingItems = ranked.filter((item) => item.status === "waiting");
-	const activeItems = ranked.filter((item) => item.status === "working" || item.status === "failed");
+	const activeItems = ranked.filter(
+		(item) => item.status === "working" || item.status === "failed",
+	);
 	const idleItems = ranked.filter((item) => item.status === "idle");
 
 	return (
@@ -2258,7 +2687,9 @@ function AllSessionsSwitchPage() {
 							hint={hint}
 							icon={statusIconOf(status, hasParent)}
 							key={row.workspace}
-							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							onPick={() =>
+								links.open({ kind: "workspace", workspace: row.workspace })
+							}
 							title={row.name}
 						/>
 					))}
@@ -2271,20 +2702,25 @@ function AllSessionsSwitchPage() {
 							hint={hint}
 							icon={statusIconOf(status, hasParent)}
 							key={row.workspace}
-							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							onPick={() =>
+								links.open({ kind: "workspace", workspace: row.workspace })
+							}
 							title={row.name}
 						/>
 					))}
 				</CommandGroup>
 			) : null}
-			{idleItems.length > 0 || (waitingItems.length === 0 && activeItems.length === 0) ? (
+			{idleItems.length > 0 ||
+			(waitingItems.length === 0 && activeItems.length === 0) ? (
 				<CommandGroup title={messages.message("allSessionsGroup")}>
 					{idleItems.map(({ row, hint, status, hasParent }) => (
 						<CommandItem
 							hint={hint}
 							icon={statusIconOf(status, hasParent)}
 							key={row.workspace}
-							onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+							onPick={() =>
+								links.open({ kind: "workspace", workspace: row.workspace })
+							}
 							title={row.name}
 						/>
 					))}
@@ -2328,17 +2764,22 @@ const PlacesIndexKind = plugin("pedroklein.places").thing("index", {
 
 const NO_THING_READ = [] as const;
 
-function useWorkstreamReposByWorkspace(): ReadonlyMap<WorkspaceId, readonly string[]> {
+function useWorkstreamReposByWorkspace(): ReadonlyMap<
+	WorkspaceId,
+	readonly string[]
+> {
 	const listed = useThings(PI_WORKSPACE, { kind: PlacesIndexKind });
 	const indexId =
 		listed.kind === "ready"
-			? listed.rows.map((row) => idOf(PlacesIndexKind, row)).find((id) => id !== undefined)
+			? listed.rows
+					.map((row) => idOf(PlacesIndexKind, row))
+					.find((id) => id !== undefined)
 			: undefined;
 	const held = useThing(PlacesIndexKind, PI_WORKSPACE, indexId, NO_THING_READ);
 	const read = held.kind === "ready" ? held.held.can.read : undefined;
-	const [reposByWorkspace, setReposByWorkspace] = useState<ReadonlyMap<WorkspaceId, readonly string[]>>(
-		() => new Map(),
-	);
+	const [reposByWorkspace, setReposByWorkspace] = useState<
+		ReadonlyMap<WorkspaceId, readonly string[]>
+	>(() => new Map());
 
 	useEffect(() => {
 		if (read === undefined) return;
@@ -2379,11 +2820,18 @@ function AllProjectsSwitchPage() {
 		const map = new Map<WorkspaceId, SessionStatusKind>();
 		if (sessions.kind !== "ready") return map;
 		for (const s of sessions.held.data.list.rows) {
-			const status = resolveSessionStatus(s.workspace, s.activity?.attention, waitingWorkspaces);
+			const status = resolveSessionStatus(
+				s.workspace,
+				s.activity?.attention,
+				waitingWorkspaces,
+			);
 			if (status === "idle") continue;
 			for (const ancestor of s.path.slice(1, -1)) {
 				const prev = map.get(ancestor.workspace);
-				if (prev === undefined || sessionStatusPriority(status) < sessionStatusPriority(prev)) {
+				if (
+					prev === undefined ||
+					sessionStatusPriority(status) < sessionStatusPriority(prev)
+				) {
 					map.set(ancestor.workspace, status);
 				}
 			}
@@ -2393,7 +2841,13 @@ function AllProjectsSwitchPage() {
 
 	if (held.kind === "loading") return null;
 	if (held.kind === "failed") {
-		return <CommandGroup title={messages.message("errorText", errorText(held.error))}>{null}</CommandGroup>;
+		return (
+			<CommandGroup
+				title={messages.message("errorText", errorText(held.error))}
+			>
+				{null}
+			</CommandGroup>
+		);
 	}
 
 	const trimmed = query.trim();
@@ -2423,7 +2877,10 @@ function AllProjectsSwitchPage() {
 			const pathScore = rankLabel(trimmed, fullPath);
 			const repoScore = repoText === "" ? 0 : rankLabel(trimmed, repoText);
 			const hintScore = hint === undefined ? 0 : rankLabel(trimmed, hint);
-			const combinedScore = trimmed === "" ? 1 : Math.max(labelScore, pathScore, repoScore, hintScore);
+			const combinedScore =
+				trimmed === ""
+					? 1
+					: Math.max(labelScore, pathScore, repoScore, hintScore);
 			return {
 				row,
 				label,
@@ -2435,7 +2892,13 @@ function AllProjectsSwitchPage() {
 			};
 		})
 		.filter(({ score }) => score > 0)
-		.sort((a, b) => a.priority - b.priority || b.score - a.score || b.touchedAt - a.touchedAt || a.label.localeCompare(b.label));
+		.sort(
+			(a, b) =>
+				a.priority - b.priority ||
+				b.score - a.score ||
+				b.touchedAt - a.touchedAt ||
+				a.label.localeCompare(b.label),
+		);
 
 	return (
 		<CommandGroup title={messages.message("allProjectsGroup")}>
@@ -2444,7 +2907,9 @@ function AllProjectsSwitchPage() {
 					hint={hint}
 					icon={icon}
 					key={row.workspace}
-					onPick={() => links.open({ kind: "workspace", workspace: row.workspace })}
+					onPick={() =>
+						links.open({ kind: "workspace", workspace: row.workspace })
+					}
 					title={label}
 				/>
 			))}

@@ -15,9 +15,19 @@ import {
 	VIM_COMMANDS,
 } from "../src/commands.ts";
 import { generateHintLabels } from "../src/jump-hints.ts";
-import { insertEscapePair, leaderEventKey, matchesInsertLeader } from "../src/preferences.ts";
-import { chooseControlBeside, type ControlRect } from "../src/request-nav.ts";
-import { accumulateCount, INITIAL_VIM_STATE, resolveCount, stepVim, type VimState } from "../src/vim-engine.ts";
+import {
+	insertEscapePair,
+	leaderEventKey,
+	matchesInsertLeader,
+} from "../src/preferences.ts";
+import { type ControlRect, chooseControlBeside } from "../src/request-nav.ts";
+import {
+	accumulateCount,
+	INITIAL_VIM_STATE,
+	resolveCount,
+	stepVim,
+	type VimState,
+} from "../src/vim-engine.ts";
 import {
 	buildLiveLeaderEntries,
 	DEFAULT_LEADER_ENTRIES,
@@ -144,13 +154,36 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions, co
 	assert.equal(leader.handled, true);
 	assert.deepEqual(leader.effect, { kind: "leader" });
 
-	const commaLeader = stepVim(state, { text, cursor }, { key: "," }, leaderEventKey(","));
+	const commaLeader = stepVim(
+		state,
+		{ text, cursor },
+		{ key: "," },
+		leaderEventKey(","),
+	);
 	assert.equal(commaLeader.handled, true);
 	assert.deepEqual(commaLeader.effect, { kind: "leader" });
-	assert.equal(matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "ctrl+space"), true);
-	assert.equal(matchesInsertLeader({ key: ";", code: "Semicolon", ctrlKey: true }, "ctrl+;"), true);
-	assert.equal(matchesInsertLeader({ key: " ", code: "Space", altKey: true }, "alt+space"), true);
-	assert.equal(matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "none"), false);
+	assert.equal(
+		matchesInsertLeader(
+			{ key: " ", code: "Space", ctrlKey: true },
+			"ctrl+space",
+		),
+		true,
+	);
+	assert.equal(
+		matchesInsertLeader(
+			{ key: ";", code: "Semicolon", ctrlKey: true },
+			"ctrl+;",
+		),
+		true,
+	);
+	assert.equal(
+		matchesInsertLeader({ key: " ", code: "Space", altKey: true }, "alt+space"),
+		true,
+	);
+	assert.equal(
+		matchesInsertLeader({ key: " ", code: "Space", ctrlKey: true }, "none"),
+		false,
+	);
 	assert.deepEqual(insertEscapePair("jk"), ["j", "k"]);
 	assert.deepEqual(insertEscapePair("kj"), ["k", "j"]);
 	assert.deepEqual(insertEscapePair("jj"), ["j", "j"]);
@@ -159,14 +192,25 @@ test("stepVim transitions between Insert, Normal, Visual and handles motions, co
 	// Ctrl+d in Normal mode scrolls transcript down
 	const scroll = stepVim(state, { text, cursor }, { key: "d", ctrlKey: true });
 	assert.equal(scroll.handled, true);
-	assert.deepEqual(scroll.effect, { kind: "scroll-transcript", direction: "down" });
+	assert.deepEqual(scroll.effect, {
+		kind: "scroll-transcript",
+		direction: "down",
+	});
 
 	// H / L, gt / gT, and gr in Normal mode
-	const prevTab = stepVim(state, { text, cursor }, { key: "H", shiftKey: true });
+	const prevTab = stepVim(
+		state,
+		{ text, cursor },
+		{ key: "H", shiftKey: true },
+	);
 	assert.equal(prevTab.handled, true);
 	assert.deepEqual(prevTab.effect, { kind: "switch-tab", direction: "prev" });
 
-	const nextTab = stepVim(state, { text, cursor }, { key: "L", shiftKey: true });
+	const nextTab = stepVim(
+		state,
+		{ text, cursor },
+		{ key: "L", shiftKey: true },
+	);
 	assert.equal(nextTab.handled, true);
 	assert.deepEqual(nextTab.effect, { kind: "switch-tab", direction: "next" });
 
@@ -195,12 +239,36 @@ test("accumulateCount and chooseControlBeside handle numeric counts and horizont
 	assert.equal(resolveCount(""), 1);
 	assert.equal(resolveCount("12"), 12);
 
-	const btnA: ControlRect & { id: string } = { id: "a", left: 10, top: 100, right: 80, bottom: 130 };
-	const btnB: ControlRect & { id: string } = { id: "b", left: 95, top: 100, right: 165, bottom: 130 };
-	const btnBelow: ControlRect & { id: string } = { id: "below", left: 90, top: 180, right: 160, bottom: 210 };
+	const btnA: ControlRect & { id: string } = {
+		id: "a",
+		left: 10,
+		top: 100,
+		right: 80,
+		bottom: 130,
+	};
+	const btnB: ControlRect & { id: string } = {
+		id: "b",
+		left: 95,
+		top: 100,
+		right: 165,
+		bottom: 130,
+	};
+	const btnBelow: ControlRect & { id: string } = {
+		id: "below",
+		left: 90,
+		top: 180,
+		right: 160,
+		bottom: 210,
+	};
 
-	assert.equal(chooseControlBeside([btnA, btnB, btnBelow], btnA, "right")?.id, "b");
-	assert.equal(chooseControlBeside([btnA, btnB, btnBelow], btnB, "left")?.id, "a");
+	assert.equal(
+		chooseControlBeside([btnA, btnB, btnBelow], btnA, "right")?.id,
+		"b",
+	);
+	assert.equal(
+		chooseControlBeside([btnA, btnB, btnBelow], btnB, "left")?.id,
+		"a",
+	);
 });
 
 test("resolveNextTabPane, resolveNthTabPane and chooseNeighbourPane navigate tabs and splits", () => {
@@ -212,9 +280,36 @@ test("resolveNextTabPane, resolveNthTabPane and chooseNeighbourPane navigate tab
 	const tabs = {
 		shown: pChat,
 		views: [
-			{ pane: pChat, kind: "transcript" as const, title: "Chat", icon: undefined, unseen: false, closable: false, pending: false, shown: true },
-			{ pane: pChanges, kind: "part" as const, title: "Changes", icon: undefined, unseen: false, closable: true, pending: false, shown: false },
-			{ pane: pFiles, kind: "part" as const, title: "Files", icon: undefined, unseen: false, closable: true, pending: false, shown: false },
+			{
+				pane: pChat,
+				kind: "transcript" as const,
+				title: "Chat",
+				icon: undefined,
+				unseen: false,
+				closable: false,
+				pending: false,
+				shown: true,
+			},
+			{
+				pane: pChanges,
+				kind: "part" as const,
+				title: "Changes",
+				icon: undefined,
+				unseen: false,
+				closable: true,
+				pending: false,
+				shown: false,
+			},
+			{
+				pane: pFiles,
+				kind: "part" as const,
+				title: "Files",
+				icon: undefined,
+				unseen: false,
+				closable: true,
+				pending: false,
+				shown: false,
+			},
 		],
 	};
 
@@ -252,16 +347,49 @@ test("generateHintLabels produces single and two-letter home-row labels", () => 
 test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bindings", () => {
 	const groups = groupWhichKeyEntries();
 	assert.equal(groups.length, 4);
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "space" && e.commandId === "gefersonhess.vim.switch-session"));
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "w" && e.commandId === "gefersonhess.vim.switch-project"));
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "q" && e.commandId === "gefersonhess.vim.focus-request"));
-	assert.equal(resolveLeaderEntry(".")?.commandId, "gefersonhess.vim.switch-project");
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "g" && e.commandId === "gefersonhess.vim.toggle-changes"));
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "d" && e.commandId === "gefersonhess.vim.toggle-pinpoint"));
-	assert.ok(DEFAULT_LEADER_ENTRIES.some((e) => e.key === "shift+d" && e.commandId === "gefersonhess.vim.review-notes"));
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) =>
+				e.key === "space" && e.commandId === "gefersonhess.vim.switch-session",
+		),
+	);
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) => e.key === "w" && e.commandId === "gefersonhess.vim.switch-project",
+		),
+	);
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) => e.key === "q" && e.commandId === "gefersonhess.vim.focus-request",
+		),
+	);
+	assert.equal(
+		resolveLeaderEntry(".")?.commandId,
+		"gefersonhess.vim.switch-project",
+	);
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) => e.key === "g" && e.commandId === "gefersonhess.vim.toggle-changes",
+		),
+	);
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) =>
+				e.key === "d" && e.commandId === "gefersonhess.vim.toggle-pinpoint",
+		),
+	);
+	assert.ok(
+		DEFAULT_LEADER_ENTRIES.some(
+			(e) =>
+				e.key === "shift+d" && e.commandId === "gefersonhess.vim.review-notes",
+		),
+	);
 	assert.equal(normalizeLeaderSecondKey({ key: " " }), "space");
 	assert.equal(normalizeLeaderSecondKey({ key: "g" }), "g");
-	assert.equal(normalizeLeaderSecondKey({ key: "Y", shiftKey: true }), "shift+y");
+	assert.equal(
+		normalizeLeaderSecondKey({ key: "Y", shiftKey: true }),
+		"shift+y",
+	);
 	assert.equal(normalizeLeaderSecondKey({ key: ":" }), ";");
 	assert.equal(normalizeLeaderSecondKey({ key: "?" }), "?");
 	assert.deepEqual(resolveLeaderEntry("2")?.args, 2);
@@ -276,13 +404,26 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 			new Map([
 				[
 					"pi.files.open",
-					[{ command: "pi.files.open", text: customStep.text, steps: customStep.steps, args: undefined }],
+					[
+						{
+							command: "pi.files.open",
+							text: customStep.text,
+							steps: customStep.steps,
+							args: undefined,
+						},
+					],
 				],
 			]),
 			(id) => (id === "pi.files.open" ? "Open file…" : undefined),
 		);
-		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.commandId, "pi.files.open");
-		assert.equal(resolveLeaderEntry("b", live.bySecondKey)?.label, "Open file…");
+		assert.equal(
+			resolveLeaderEntry("b", live.bySecondKey)?.commandId,
+			"pi.files.open",
+		);
+		assert.equal(
+			resolveLeaderEntry("b", live.bySecondKey)?.label,
+			"Open file…",
+		);
 	}
 	// Custom leader key adapts double-tap session switcher and discovers custom `<leader> <key>` chords
 	const commaBinding = parseKey(", z");
@@ -292,30 +433,63 @@ test("groupWhichKeyEntries and normalizeLeaderSecondKey cover unified Leader bin
 			new Map([
 				[
 					"pi.layout.zoom",
-					[{ command: "pi.layout.zoom", text: commaBinding.text, steps: commaBinding.steps, args: undefined }],
+					[
+						{
+							command: "pi.layout.zoom",
+							text: commaBinding.text,
+							steps: commaBinding.steps,
+							args: undefined,
+						},
+					],
 				],
 			]),
 			() => undefined,
 			",",
 			"ctrl+;",
 		);
-		assert.equal(resolveLeaderEntry(",", liveComma.bySecondKey)?.commandId, "gefersonhess.vim.switch-session");
-		assert.equal(resolveLeaderEntry("z", liveComma.bySecondKey)?.commandId, "pi.layout.zoom");
+		assert.equal(
+			resolveLeaderEntry(",", liveComma.bySecondKey)?.commandId,
+			"gefersonhess.vim.switch-session",
+		);
+		assert.equal(
+			resolveLeaderEntry("z", liveComma.bySecondKey)?.commandId,
+			"pi.layout.zoom",
+		);
 	}
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.scroll-down"));
-	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.focus-request"));
+	assert.ok(
+		VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.focus-request"),
+	);
 	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.prev-message"));
-	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.leave-terminal"));
-	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.annotate-comment"));
-	assert.ok(VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.edit-keybindings"));
+	assert.ok(
+		VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.leave-terminal"),
+	);
+	assert.ok(
+		VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.annotate-comment"),
+	);
+	assert.ok(
+		VIM_COMMANDS.some((c) => c.id === "gefersonhess.vim.edit-keybindings"),
+	);
 });
 
 test("resolveSessionStatus and sessionStatusPriority rank waiting > failed > working > idle", () => {
 	const waitingSet = new Set(["s-blocked"]);
-	assert.equal(resolveSessionStatus("s-blocked", "working", waitingSet), "waiting");
-	assert.equal(resolveSessionStatus("s-needs", "needs-you", waitingSet), "waiting");
-	assert.equal(resolveSessionStatus("s-failed", "failed", waitingSet), "failed");
-	assert.equal(resolveSessionStatus("s-working", "working", waitingSet), "working");
+	assert.equal(
+		resolveSessionStatus("s-blocked", "working", waitingSet),
+		"waiting",
+	);
+	assert.equal(
+		resolveSessionStatus("s-needs", "needs-you", waitingSet),
+		"waiting",
+	);
+	assert.equal(
+		resolveSessionStatus("s-failed", "failed", waitingSet),
+		"failed",
+	);
+	assert.equal(
+		resolveSessionStatus("s-working", "working", waitingSet),
+		"working",
+	);
 	assert.equal(resolveSessionStatus("s-idle", "none", waitingSet), "idle");
 
 	assert.ok(sessionStatusPriority("waiting") < sessionStatusPriority("failed"));
@@ -327,7 +501,15 @@ test("resolveSessionStatus and sessionStatusPriority rank waiting > failed > wor
 });
 
 test("Leader A archives the session", () => {
-	const { bySecondKey, visible } = buildLiveLeaderEntries(undefined, () => undefined);
+	const { bySecondKey, visible } = buildLiveLeaderEntries(
+		undefined,
+		() => undefined,
+	);
 	assert.equal(bySecondKey.get("shift+a")?.commandId, "pi.sessions.archive");
-	assert.ok(visible.some((entry) => entry.commandId === "pi.sessions.archive" && entry.displayKey === "A"));
+	assert.ok(
+		visible.some(
+			(entry) =>
+				entry.commandId === "pi.sessions.archive" && entry.displayKey === "A",
+		),
+	);
 });

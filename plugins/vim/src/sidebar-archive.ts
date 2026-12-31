@@ -7,25 +7,45 @@
 
 export type SidebarArchiveResult = "archived" | "not-allowed" | "no-row";
 
-const ARCHIVE_ITEM = '[data-coding-menu] [data-coding-action="pi.coding.archive"]';
+const ARCHIVE_ITEM =
+	'[data-coding-menu] [data-coding-action="pi.coding.archive"]';
 const ROW = "a[data-coding-row], a[data-coding-thing]";
 
 /** The row a focus in the sidebar stands on, or `null`. */
 export function focusedSidebarRow(active: Element | null): HTMLElement | null {
-	if (active === null || active.closest("[data-coding-sidebar]") === null) return null;
-	return active.closest<HTMLElement>(ROW) ?? (active.matches(ROW) ? (active as HTMLElement) : null);
+	if (active === null || active.closest("[data-coding-sidebar]") === null)
+		return null;
+	return (
+		active.closest<HTMLElement>(ROW) ??
+		(active.matches(ROW) ? (active as HTMLElement) : null)
+	);
 }
 
 /** Opens `row`'s menu and clicks its Archive item, waiting up to `timeoutMs` for the menu's items to load. */
-export async function archiveSidebarRow(row: HTMLElement, timeoutMs = 2000): Promise<SidebarArchiveResult> {
+export async function archiveSidebarRow(
+	row: HTMLElement,
+	timeoutMs = 2000,
+): Promise<SidebarArchiveResult> {
 	const doc = row.ownerDocument;
 	row.dispatchEvent(
-		new KeyboardEvent("keydown", { key: "F10", code: "F10", shiftKey: true, bubbles: true, cancelable: true }),
+		new KeyboardEvent("keydown", {
+			key: "F10",
+			code: "F10",
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
 	);
 	if (doc.querySelector("[data-coding-menu]") === null) {
 		// No key (rebound or a phone): the line's ⋯ opens the same menu.
 		const more = moreButtonOf(row);
-		more?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" }));
+		more?.dispatchEvent(
+			new PointerEvent("pointerdown", {
+				bubbles: true,
+				button: 0,
+				pointerType: "mouse",
+			}),
+		);
 		more?.click();
 	}
 	const started = Date.now();
@@ -37,7 +57,11 @@ export async function archiveSidebarRow(row: HTMLElement, timeoutMs = 2000): Pro
 		}
 		// Items drawn without Archive: the reader may not archive it.
 		const menu = doc.querySelector("[data-coding-menu]");
-		if (menu?.querySelector("[data-coding-action]") && !menu.querySelector("[data-coding-menu-loading]")) break;
+		if (
+			menu?.querySelector("[data-coding-action]") &&
+			!menu.querySelector("[data-coding-menu-loading]")
+		)
+			break;
 		await new Promise((resolve) => requestAnimationFrame(resolve));
 	}
 	closeMenu(doc);
@@ -56,5 +80,12 @@ function moreButtonOf(row: HTMLElement): HTMLElement | null {
 
 function closeMenu(doc: Document): void {
 	const menu = doc.querySelector<HTMLElement>("[data-coding-menu]");
-	menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+	menu?.dispatchEvent(
+		new KeyboardEvent("keydown", {
+			key: "Escape",
+			code: "Escape",
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
 }
