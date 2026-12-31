@@ -677,6 +677,19 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		setFieldView(to);
 		if (to === "read") setFinding(null);
 	};
+	// A note opened takes the focus once its text is in, so j/k scroll it at once, unless the focus is where someone types
+	// (the composer, a field): opened from the Files pane, a file chip or the Vault, a press left it on that control.
+	const loaded = text !== undefined;
+	useEffect(() => {
+		if (!loaded) return;
+		const at = document.activeElement;
+		if (at instanceof HTMLElement && at.closest(TYPING) !== null && !root.current?.contains(at)) return;
+		requestAnimationFrame(() => {
+			if (root.current?.contains(document.activeElement)) return;
+			if (fieldViewNow.current === "read") preview.current?.focus({ preventScroll: true });
+			else view.current?.focus();
+		});
+	}, [loaded]);
 	// The focus follows the view: the preview in Read (so its keys stay here, not the page's), else the text.
 	const shownView = useRef(fieldView);
 	useEffect(() => {
@@ -957,6 +970,9 @@ function scrollerOf(element: HTMLElement): HTMLElement {
 	}
 	return document.scrollingElement as HTMLElement;
 }
+
+/** Where someone types: a note opening leaves the focus there. */
+const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]';
 
 /** What `useHeld` reads of a file: its stamp, followed. */
 const STAMP_READ = ["stamp"] as const;
