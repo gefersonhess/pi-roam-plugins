@@ -325,3 +325,9 @@ test("resolveSessionStatus and sessionStatusPriority rank waiting > failed > wor
 	assert.equal(sessionStatusBadge("working"), "Working");
 	assert.equal(sessionStatusBadge("idle"), undefined);
 });
+
+test("Leader A archives the session", () => {
+	const { bySecondKey, visible } = buildLiveLeaderEntries(undefined, () => undefined);
+	assert.equal(bySecondKey.get("shift+a")?.commandId, "pi.sessions.archive");
+	assert.ok(visible.some((entry) => entry.commandId === "pi.sessions.archive" && entry.displayKey === "A"));
+});

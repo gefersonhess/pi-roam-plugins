@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.0]
+
+- **Archive sessions**: `<Leader> A` archives the session you are in (Pi Roam's `pi.sessions.archive`, confirmed with `Enter`), and `dd` on a focused sidebar row archives that row through its own menu.
+
 ## [0.3.0]
 
 - **Agent request & dialog keyboard navigation**: jump to open agent `ask`/approval requests with `g r` or `<Leader> q` (`gefersonhess.vim.focus-request`), step between choices and controls with `j`/`k`/`h`/`l`/`gg`/`G`, toggle options with `Space`, safely pick-then-submit with `Enter`, frame text inputs until `i`/`a` is pressed, and step out of fields with `Esc` / `Ctrl+[`.

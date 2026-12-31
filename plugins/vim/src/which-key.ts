@@ -45,6 +45,7 @@ export const DEFAULT_LEADER_ENTRIES: readonly WhichKeyEntry[] = [
 	{ key: "/", displayKey: "/", label: "Search messages…", commandId: "pi.search.messages", group: "session" },
 	{ key: ";", displayKey: "; / :", label: "Command menu", commandId: "pi.commands.open", group: "session" },
 	{ key: "e", displayKey: "e", label: "Toggle sidebar", commandId: "pi.coding.show-sidebar", group: "session" },
+	{ key: "shift+a", displayKey: "A", label: "Archive session", commandId: "pi.sessions.archive", group: "session" },
 	{ key: "r", displayKey: "r", label: "Apply plugins", commandId: "pi.chrome.apply-plugins", group: "session" },
 
 	// Side Panes (formerly Herdr popups)

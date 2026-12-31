@@ -64,6 +64,7 @@ import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { messages } from "./messages.ts";
 import { vimPlugin } from "./plugin.ts";
+import { archiveSidebarRow, focusedSidebarRow } from "./src/sidebar-archive.ts";
 import {
 	AnnotateComment,
 	AnnotateQuestion,
@@ -390,6 +391,7 @@ function VimPageHold() {
 	const [hints, setHints] = useState<readonly HintTarget[] | null>(null);
 	const [hintInput, setHintInput] = useState("");
 	const transcriptGPending = useRef(false);
+	const sidebarDPending = useRef(false);
 	const transcriptCountRef = useRef("");
 	const insertEscapeAtRef = useRef(0);
 	const terminalBackslashRef = useRef(false);
@@ -630,7 +632,24 @@ function VimPageHold() {
 				return true;
 			}
 
-			const handled = commandsAt(document.activeElement);
+			let scopeAt: Element | null = document.activeElement;
+			if (primaryId === "pi.sessions.archive") {
+				// In the sidebar: the focused row's session. Elsewhere: the session shown, even when the focus is outside it.
+				const row = focusedSidebarRow(document.activeElement);
+				if (row !== null) {
+					void archiveSidebarRow(row).then((result) => {
+						if (result === "not-allowed") showToast(t("cannotArchive"));
+					});
+					return true;
+				}
+				if (!commandsAt(scopeAt).some((item) => item.command === primaryId)) scopeAt = findComposerPrompt();
+				if (scopeAt === null || !commandsAt(scopeAt).some((item) => item.command === primaryId)) {
+					showToast(t("noArchiveHere"));
+					return true;
+				}
+			}
+
+			const handled = commandsAt(scopeAt);
 			const candidateIds =
 				primaryId === "pi.coding.show-sidebar"
 					? ["pi.coding.show-sidebar", "pi.coding.hide-sidebar"]
@@ -1262,6 +1281,27 @@ function VimPageHold() {
 					}
 				}
 
+				// `dd` on a sidebar row: archive it (through the row's own menu, so only where the rail offers Archive).
+				if (inSidebar && event.key === "d" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+					event.preventDefault();
+					clearTranscriptPending();
+					if (!sidebarDPending.current) {
+						sidebarDPending.current = true;
+						setTranscriptPending("d");
+						return;
+					}
+					sidebarDPending.current = false;
+					const row = focusedSidebarRow(active);
+					if (row === null) return;
+					const next = neighbourSidebarRow(row);
+					void archiveSidebarRow(row).then((result) => {
+						if (result === "not-allowed") showToast(t("cannotArchive"));
+						else if (result === "archived") next?.focus();
+					});
+					return;
+				}
+				sidebarDPending.current = false;
+
 				switch (event.key) {
 					case "j":
 						event.preventDefault();
@@ -1599,6 +1639,23 @@ function dispatchSyntheticArrow(key: "ArrowDown" | "ArrowUp" | "ArrowLeft" | "Ar
 	document.activeElement?.dispatchEvent(
 		new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, composed: true }),
 	);
+}
+
+/** The sidebar row after `row` (before it, at the end), to keep the focus in the sidebar once `row` is archived. */
+function neighbourSidebarRow(row: HTMLElement): HTMLElement | null {
+	const rows = visibleSidebarRows();
+	const at = rows.indexOf(row);
+	if (at === -1) return null;
+	return rows[at + 1] ?? rows[at - 1] ?? null;
+}
+
+function visibleSidebarRows(): HTMLElement[] {
+	return Array.from(
+		document.querySelectorAll<HTMLElement>("[data-coding-sidebar] :is(a[data-coding-row], a[data-coding-thing])"),
+	).filter((el) => {
+		const rect = el.getBoundingClientRect();
+		return rect.width > 0 && rect.height > 0;
+	});
 }
 
 function stepSidebarRow(delta: number | "first" | "last"): boolean {

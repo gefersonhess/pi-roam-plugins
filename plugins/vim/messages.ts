@@ -63,5 +63,7 @@ export const messages = vimPlugin.messages({
 		yankedCode: "Yanked code block",
 		yankedAnswer: "Yanked answer",
 		noOpenRequests: "No open agent requests",
+		cannotArchive: "This row can't be archived",
+		noArchiveHere: "No session to archive here",
 	},
 });

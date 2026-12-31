@@ -35,10 +35,11 @@ Modal Vim editing in the composer, transcript keyboard navigation, agent request
 
 - **Switch session (`<Leader> <Space>`)**: searches across all sessions in the Pi, ranked with **Waiting for you** (blocked on `ask` / `needs-you`) first, **Working** second, and **Recent sessions** third.
 - **Switch project, workstream or repo (`<Leader> w` or `<Leader> .`)**: fuzzy-searches all projects, workstreams, and tracked GitHub repositories across your Pi, sorted with active/waiting workstreams at the top.
+- **Archive session (`<Leader> A`)**: archives the session you are in. It opens Pi Roam's Archive page for it; press `Enter` to confirm. With a sidebar row focused, it archives that row instead. Restore it from the sidebar's **Archive** fold.
 
 ### 5. Transcript, Sidebar, File Tree & Terminal Navigation
 - **Scrolling & Message Jumping (`j` / `k`, `5j`, `Ctrl+d` / `Ctrl+u`, `gg` / `G`, `{` / `}`)**: scrolls whichever pane is currently focused (Chat transcript, Changes diff, Files viewer, Trail review); `{` and `}` jump to the previous/next message.
-- **Sidebar (`[data-coding-sidebar]`) & File Tree (`[data-files-rows]`)**: `j` / `k` / `gg` / `G` move between rows, `h` / `l` collapse/expand folders in the file tree, and `Enter` / `o` opens the focused item.
+- **Sidebar (`[data-coding-sidebar]`) & File Tree (`[data-files-rows]`)**: `j` / `k` / `gg` / `G` move between rows, `h` / `l` collapse/expand folders in the file tree, and `Enter` / `o` opens the focused item. `dd` archives the focused sidebar row (a session, project or place), through the row's own menu: it only works where the row's menu offers **Archive**.
 - **Terminal (`TERMINAL` mode)**: every key goes to the shell except your Insert-mode leader (`Ctrl+Space`), `Ctrl+h/j/k/l` pane focus, and **`Ctrl+\ Ctrl+n`** (`gefersonhess.vim.leave-terminal`) which leaves the terminal back to Normal mode. A floating corner badge displays the current mode whenever no composer is visible or while inside the terminal.
 ![Home-row jump hints on every link, chip and button](images/hints.webp)
 
@@ -98,6 +99,7 @@ To share your bindings across devices or dotfiles, place this in `~/.config/pi/s
 	"pi.coding.show-sidebar": { "add": ["ctrl+space e", "space e"] },
 	"pi.coding.hide-sidebar": { "add": ["ctrl+space e", "space e"] },
 	"pi.chrome.apply-plugins": { "add": ["ctrl+space r", "space r"] },
+	"pi.sessions.archive": { "add": ["ctrl+space shift+a", "space shift+a"] },
 
 	// Panes & Tabs (tmux / LazyVim style)
 	"pi.layout.focus-left": { "add": ["ctrl+space h", "space h", "ctrl+h"], "remove": ["mod+; left"] },
