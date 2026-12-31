@@ -5,6 +5,7 @@ import { type Extension, RangeSet } from "@codemirror/state";
 import { EditorView, GutterMarker, gutter, highlightActiveLine, highlightActiveLineGutter } from "@codemirror/view";
 import { Vim } from "@replit/codemirror-vim";
 import { type Resolved, resolve } from "./actions.ts";
+import { LEADER_DEFAULTS, leaderOf } from "./leader.ts";
 import { type MapMode, type Options, readVimrc, type Vimrc } from "./vimrc.ts";
 
 /** What runs an ex command's action in one editor. */
@@ -46,6 +47,16 @@ export function applyVimrc(text: string): Vimrc {
 		Vim.defineEx(name, name, (cm: { readonly cm6?: EditorView }) => {
 			if (cm.cm6 !== undefined) RUNNERS.get(cm.cm6)?.(resolved);
 		});
+	}
+	// The note's leader chords (`leader.ts`), in Normal mode: before the vimrc's own maps, which win for the same keys.
+	const leader = leaderOf(vimrc);
+	for (const { keys, action } of LEADER_DEFAULTS) {
+		const name = `md_${action}`;
+		Vim.defineEx(name, name, (cm: { readonly cm6?: EditorView }) => {
+			if (cm.cm6 !== undefined) RUNNERS.get(cm.cm6)?.({ kind: "editor", action });
+		});
+		if (!vimrc.maps.some((map) => map.keys === `${leader}${keys}`))
+			Vim.map(`${leader}${keys}`, `:${name}<CR>`, "normal");
 	}
 	for (const { mode, keys, to, again } of vimrc.maps)
 		(again ? Vim.map : Vim.noremap)(keys, to, contextOf(mode) as string);

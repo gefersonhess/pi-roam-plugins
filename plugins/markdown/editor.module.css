@@ -459,3 +459,41 @@ textarea.vimrcField {
 	overflow-y: auto;
 	background: var(--semantic-color-background-canvas);
 }
+
+/* The note's leader: the keys pressed after Space and what each next key does. */
+.leader {
+	position: sticky;
+	inset-block-end: var(--semantic-dimension-space-padding-large);
+	z-index: var(--semantic-number-layer-sticky);
+	margin-inline: var(--semantic-dimension-space-padding-large);
+	padding: var(--semantic-dimension-space-padding-medium) var(--semantic-dimension-space-padding-large);
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium, 6px);
+	background: var(--semantic-color-background-surface);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.leaderKeys {
+	display: block;
+	margin-block-end: 6px;
+	color: var(--semantic-color-text-secondary);
+	font-family: var(--semantic-font-family-code);
+}
+
+.leader ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+	gap: 4px 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.leader kbd {
+	display: inline-block;
+	min-inline-size: 1.4em;
+	font-family: var(--semantic-font-family-code);
+	font-weight: 600;
+	text-align: center;
+}

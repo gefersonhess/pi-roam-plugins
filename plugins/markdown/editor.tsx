@@ -45,6 +45,7 @@ import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
 import { foldedHeadings, foldFrom, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
 import { Insertions } from "./insertions.tsx";
 import { PREVIEW_COMPONENTS } from "./jira-block.tsx";
+import { leaderStep, leaderTable, tokenOf } from "./leader.ts";
 import { LinkPicker } from "./link-picker.tsx";
 import { MATH } from "./math-view.ts";
 import { merge3 } from "./merge.ts";
@@ -71,7 +72,7 @@ import type { TableHere } from "./tables.ts";
 import { TableBar, WordsBar } from "./toolbars.tsx";
 import { type Edit, isInCode } from "./typing.ts";
 import { applyVimrc, optionsExtension, runIn } from "./vim-setup.ts";
-import { NO_OPTIONS } from "./vimrc.ts";
+import { NO_OPTIONS, readVimrc } from "./vimrc.ts";
 import { type Where, whereIn } from "./where.ts";
 import { apply, selectedIn, tableIn, WRITING } from "./writing.ts";
 import { countsOf, FOCUS, TYPEWRITER } from "./writing-modes.ts";
@@ -375,6 +376,20 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						addItem: t("propertyAdd"),
 						removeItem: (item) => t("propertyRemove", item),
 					}),
+					// Without Vim, Esc leaves the text for Read, where the note's leader (Space) takes keys; last, after the
+					// typing help's popups, which close on it first.
+					Prec.low(
+						keymap.of([
+							{
+								key: "Escape",
+								run: () => {
+									if (keyModeNow.current === "vim") return false;
+									setFieldView("read");
+									return true;
+								},
+							},
+						]),
+					),
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged)
 							update.view.requestMeasure({
@@ -562,6 +577,12 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				return setFieldView((was) => (was === "write" ? "both" : "write"));
 			case "togglePreview":
 				return setFieldView((was) => (was === "read" ? "write" : "read"));
+			case "viewRead":
+				return setFieldView("read");
+			case "viewWrite":
+				return setFieldView("write");
+			case "viewBoth":
+				return setFieldView("both");
 			case "foldToggle":
 				return void toggleFold(editor);
 			case "foldAll":
@@ -702,25 +723,47 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		const named = headingsOf(made.state.doc.toString())[index];
 		if (named !== undefined) toggleHeading(made, named);
 	};
-	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i, Esc or the leader's cP
-	// and cp go back to the text.
+	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i or Esc go to the text;
+	// the leader (Space, or the vimrc's) starts one of the note's chords (`leader.ts`), its next keys shown meanwhile.
 	const pending = useRef("");
+	const leaderTableNow = useMemo(() => leaderTable(readVimrc(vimrcText)), [vimrcText]);
+	const [leaderKeys, setLeaderKeys] = useState<readonly string[] | null>(null);
+	const leaderNow = useRef<readonly string[] | null>(null);
+	const setLeader = (keys: readonly string[] | null) => {
+		leaderNow.current = keys;
+		setLeaderKeys(keys);
+	};
 	const readKeys = (event: KeyPress<HTMLElement>) => {
+		if (event.metaKey || event.altKey) return;
+		const pressed = leaderNow.current;
+		if (pressed !== null) {
+			event.preventDefault();
+			event.stopPropagation();
+			const token = event.key === "Escape" ? undefined : tokenOf(event.key, event.ctrlKey);
+			if (token === undefined) return setLeader(null);
+			const keys = [...pressed, token];
+			const step = leaderStep(leaderTableNow, keys);
+			if (step.kind === "more") return setLeader(keys);
+			setLeader(null);
+			if (step.kind === "run") runner.current(step.entry.resolved);
+			return;
+		}
 		const scroller = scrollerOf(event.currentTarget);
 		const by = (top: number) => scroller.scrollBy({ top, behavior: "auto" });
 		const half = scroller.clientHeight / 2;
-		const key = `${event.ctrlKey ? "C-" : ""}${event.key === " " ? "Space" : event.key}`;
+		const key = `${event.ctrlKey ? "C-" : ""}${event.key}`;
 		const sequence = pending.current + key;
 		pending.current = "";
 		const handled = (() => {
-			if (key === "j" || key === "ArrowDown") by(48);
+			if (key === " ") setLeader([]);
+			else if (key === "j" || key === "ArrowDown") by(48);
 			else if (key === "k" || key === "ArrowUp") by(-48);
 			else if (key === "C-d" || key === "PageDown") by(half);
 			else if (key === "C-u" || key === "PageUp") by(-half);
 			else if (key === "G" || key === "End") scroller.scrollTo({ top: scroller.scrollHeight });
 			else if (sequence === "gg" || key === "Home") scroller.scrollTo({ top: 0 });
-			else if (key === "i" || key === "Escape" || /^Spacec[pP]$/.test(sequence)) look("write");
-			else if (key === "g" || key === "Space" || sequence === "Spacec") pending.current = sequence;
+			else if (key === "i" || key === "Escape") look("write");
+			else if (key === "g") pending.current = sequence;
 			else return false;
 			return true;
 		})();
@@ -729,6 +772,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			event.stopPropagation();
 		}
 	};
+	const leaderShown = leaderKeys === null ? undefined : leaderStep(leaderTableNow, leaderKeys);
 	const go = ({ at, start }: Heading) => {
 		if (fieldView === "read") {
 			preview.current?.querySelectorAll("h1, h2, h3, h4, h5, h6")[start]?.scrollIntoView();
@@ -861,6 +905,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					aria-label={t("preview")}
 					className={styles.preview}
 					hidden={fieldView === "write"}
+					onBlur={() => setLeader(null)}
 					onClick={(event) => foldFromPreview(event.target)}
 					onKeyDown={readKeys}
 					ref={preview}
@@ -871,6 +916,18 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					<Markdown allowedTags={githubTags} components={PREVIEW_COMPONENTS} text={read} />
 				</article>
 			</div>
+			{leaderShown?.kind === "more" && (
+				<div aria-live="polite" className={styles.leader} data-markdown-leader="">
+					<span className={styles.leaderKeys}>{["Space", ...(leaderKeys ?? [])].join(" ")}</span>
+					<ul>
+						{leaderShown.next.map(({ key, label }) => (
+							<li key={key}>
+								<kbd>{key}</kbd> {label}
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -919,6 +976,8 @@ const STAYS: ReadonlySet<EditorAction> = new Set([
 	"timestamp",
 	"date",
 	"toggleSource",
+	"viewWrite",
+	"viewBoth",
 ]);
 
 /** The vimrc's options: line numbers, the caret's line, the room kept around the caret. */

@@ -12,7 +12,13 @@ files.
   The server watches the file: a change made elsewhere shows at once, and one made while you type is merged by lines.
 - **Write, Both and Read.** The Markdown as it takes shape, the preview beside it, or the preview alone. The preview
   draws formulas, diagrams, GitHub's HTML tags (`<details>`) and ```` ```jira ```` blocks as Jira shows them, with
-  Copy for Jira. A note opens in Read; `i` or Esc goes to Write.
+  Copy for Jira. A note opens in Read; `i` or Esc goes to Write, and Esc (without Vim mode) back to Read.
+- **The note's leader, Space.** In Read, and in Vim's Normal mode: `Space v r` Read, `Space v w` Write, `Space v b`
+  Both, `Space c p` Write ↔ Both, `Space c P` Read ↔ Write, `Space o` the outline, `Space z` zen mode. While you type
+  after Space, the next keys and what they do show at the foot of the note. Your vimrc's `<Space>` maps that run an
+  ex command (`nmap <Space>nt :note_checkbox<CR>`) join them, and win over these for the same keys; `let mapleader`
+  names another leader. Where Space types (Write without Vim), use Esc first. Pi's own leader, Ctrl+Space (the Vim
+  plugin's), works everywhere, inside the note too.
 - **Typing help** (from Marginalia): `/` on an empty line inserts tables, lists, diagrams and more; toolbars for
   selected words and tables; Tab between cells; Cmd+B, I, K.
 - **Frontmatter as properties**, a table in the text and above the preview; the YAML shows while the cursor is in it. In the text the values edit in place (a choice for status and priority, chips for lists, a checkbox, a date, words), each edit changing only that value's YAML; press a key to edit the YAML.
@@ -24,8 +30,8 @@ files.
 - **Vim mode** (`@replit/codemirror-vim`) with a vimrc in Your settings → Vim settings, read as Obsidian's Vimrc
   Support reads one: `let mapleader`, `set number`, `relativenumber`, `cursorline`, `scrolloff`, `clipboard`, the map
   commands, `unmap`, and `exmap <name> obcommand|editor|pi <id>`. Obsidian commands run Pi Roam's where it has one.
-- Works with `gefersonhess.vim`: the editor keeps its keys (`data-keys-own`), but Ctrl+Space, the Vim plugin's Leader
-  that works everywhere.
+- Works with `gefersonhess.vim`: the editor keeps its keys (`data-keys-own`) and its own leader, Space; Ctrl+Space, the
+  Vim plugin's leader, works everywhere.
 
 ## Settings
 
