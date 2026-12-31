@@ -131,7 +131,7 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	}
 
 	const at = await stage(t, "vault", {
-		more: [pluginFolder("markdown")],
+		more: [pluginFolder("markdown"), pluginFolder("vim")],
 		viewport: { ...WINDOW, width: 1440, height: 860 },
 	});
 	await at.browser.colorScheme("light");
@@ -140,6 +140,11 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 		await mine.set({ version: 1, value: vault }, ctx);
 	}, context);
 
+	const key = (k: string, code: string, modifiers = 0) =>
+		["keyDown", "keyUp"].reduce(
+			(done, type) => done.then(() => at.browser.call("Input.dispatchKeyEvent", { type, key: k, code, modifiers })),
+			Promise.resolve() as Promise<unknown>,
+		);
 	await at.page.open("/?app=gefersonhess.vault.app");
 	await at.reads("Order seeds for spring", "[data-vault-dashboard]");
 	await at.reads("9 notes", "[data-vault-dashboard]");
@@ -158,16 +163,6 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	await at.reads("org_tags", "[data-vault-dashboard]");
 	await at.shot("tags", "[data-vault-dashboard]");
 
-	// The layout's keys move between the panes: ⌘; ← back to the dashboard.
-	const key = (k: string, code: string, modifiers = 0) =>
-		["keyDown", "keyUp"].reduce(
-			(done, type) => done.then(() => at.browser.call("Input.dispatchKeyEvent", { type, key: k, code, modifiers })),
-			Promise.resolve() as Promise<unknown>,
-		);
-	await key(";", "Semicolon", 4);
-	await key("ArrowLeft", "ArrowLeft");
-	await at.browser.wait("document.activeElement?.closest('[data-vault-dashboard]') !== null || document.activeElement?.querySelector('[data-vault-dashboard]') !== null");
-
 	// A note's chat: its session, working in the vault's folder, the note in the File pane beside it.
 	await at.choose("Notes");
 	// A note pressed in the app opens beside the dashboard in the Markdown editor, in Read.
@@ -177,11 +172,31 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	// The note takes the focus, so its keys are the editor's: `i` goes to the text, as in Vim.
 	await at.browser.wait("document.activeElement?.matches('[data-vault-preview] article')");
 	await at.shot("preview");
+	// The note's own leader: Space, then v b for Both; its next keys show meanwhile.
+	await key(" ", "Space");
+	await at.reads("Outline", "[data-markdown-leader]");
+	await key("v", "KeyV");
+	await at.reads("Both", "[data-markdown-leader]");
+	await at.shot("leader", "[data-vault-preview]");
+	await key("b", "KeyB");
+	const shows = (view: string) =>
+		`[...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === '${view}')`;
+	await at.browser.wait(shows("Both"));
+	// In the text without Vim, Space types: Esc goes back to Read.
+	await key("Escape", "Escape");
+	await at.browser.wait(`${shows("Read")} && document.activeElement?.matches('[data-vault-preview] article')`);
 	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
 	await at.browser.call("Input.dispatchKeyEvent", { type: "keyUp", key: "i", code: "KeyI" });
 	await at.browser.wait(
 		"document.activeElement?.matches('[data-vault-preview] [role=textbox]') && [...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === 'Write')",
 	);
+	// Pi's leader, Ctrl+Space (the Vim plugin's), works from inside the note too: Ctrl+Space h, back to the dashboard.
+	await key(" ", "Space", 2);
+	await key("h", "KeyH");
+	await at.browser.wait(
+		"document.activeElement?.closest('[data-vault-dashboard]') !== null || document.activeElement?.querySelector('[data-vault-dashboard]') !== null",
+	);
+
 	await at.press('[data-note="notes/soil-tests.md"] [data-vault-chat]');
 	await at.browser.wait("location.pathname.includes('~side/pi.files.file')");
 	await at.reads("Note: soil-tests");
