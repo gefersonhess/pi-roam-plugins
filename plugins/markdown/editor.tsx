@@ -183,7 +183,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const rereadAgain = useRef(false);
 	const preview = useRef<HTMLElement>(null);
 	const [source, setSource] = useState("");
-	const [fieldView, setFieldView] = useState<FieldView>("write");
+	// A note opens in Read, presented; `i`, Esc or the Write tab go to the text.
+	const [fieldView, setFieldView] = useState<FieldView>("read");
 	const [folded, setFolded] = useState<readonly number[]>(NONE_FOLDED);
 	const [notes, setNotes] = useState<readonly string[] | undefined>(undefined);
 	const [finding, setFinding] = useState<Finding | null>(null);

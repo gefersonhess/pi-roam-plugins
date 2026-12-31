@@ -1,5 +1,6 @@
-// The Markdown plugin on the page: the editor as the viewer Markdown files open in, in Write, in the File pane (Pi
-// Roam's rendered view and the text view stay choices; `first-viewer.ts` moves a file off the rendered one), its Vim mode row in Your settings, and its texts.
+// The Markdown plugin on the page: the editor as the viewer Markdown files open in, in Read, in the File pane (Pi
+// Roam's rendered view and the text view stay choices; `first-viewer.ts` moves a file off the rendered one), its Vim
+// mode row in Your settings, and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { command, KeyboardIcon, pageHold } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";

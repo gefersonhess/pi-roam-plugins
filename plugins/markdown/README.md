@@ -12,7 +12,7 @@ files.
   The server watches the file: a change made elsewhere shows at once, and one made while you type is merged by lines.
 - **Write, Both and Read.** The Markdown as it takes shape, the preview beside it, or the preview alone. The preview
   draws formulas, diagrams, GitHub's HTML tags (`<details>`) and ```` ```jira ```` blocks as Jira shows them, with
-  Copy for Jira.
+  Copy for Jira. A note opens in Read; `i` or Esc goes to Write.
 - **Typing help** (from Marginalia): `/` on an empty line inserts tables, lists, diagrams and more; toolbars for
   selected words and tables; Tab between cells; Cmd+B, I, K.
 - **Frontmatter as properties**, a table in the text and above the preview; the YAML shows while the cursor is in it. In the text the values edit in place (a choice for status and priority, chips for lists, a checkbox, a date, words), each edit changing only that value's YAML; press a key to edit the YAML.
