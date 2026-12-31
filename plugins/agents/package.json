@@ -1,0 +1,22 @@
+{
+	"name": "@gefersonhess/pi-roam-agents",
+	"version": "0.1.0",
+	"private": true,
+	"description": "A panel at the foot of the sidebar that always shows your conversations and whether each is blocked, working, done or idle.",
+	"license": "MIT",
+	"keywords": [
+		"pi-roam-plugin"
+	],
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-roam": {
+			"optional": true
+		}
+	}
+}

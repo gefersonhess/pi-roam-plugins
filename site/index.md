@@ -8,14 +8,15 @@ titleTemplate: false
 
 # Pi Roam plugins
 
-Five plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, edit Markdown files, let
-agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
+Six plugins for [Pi Roam](https://pi.dev): drive Pi by keyboard, give the conversation room, see what every agent is
+doing, edit Markdown files, let agents ask your language servers, and connect to any GitHub host. Take the ones you need: each works without the others.
 
 **[Install](/install#installation)** with `git:github.com/gefersonhess/pi-roam-plugins` in the Plugins app (`pi-roam plugin install git:github.com/gefersonhess/pi-roam-plugins`).
 
 <div class="plugins">
 <a href="./vim"><img src="../plugins/vim/images/which-key.webp" alt=""><strong>Vim</strong><span>Modal editing in the composer, a live Which-Key leader, jump hints, session switchers and keyboard answers to agent requests.</span></a>
 <a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a focus signal for split panes.</span></a>
+<a href="./agents"><img src="../plugins/agents/images/agents.webp" alt=""><strong>Agents</strong><span>A panel at the foot of the sidebar that always shows your conversations and whether each is blocked, working, done or idle.</span></a>
 <a href="./markdown"><img src="../plugins/markdown/images/editor.webp" alt=""><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
 <a href="./github"><img src="../plugins/github/images/settings.webp" alt=""><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
@@ -64,6 +65,22 @@ More room for what agents write. [Read more →](./workbench)
 - **Compact file chips:** long inline paths shorten to their file name; the full path stays in the tooltip and opens on click.
 - **Multi-pane focus signal:** when multiple pane groups are open, highlights the focused group's border, split divider and tab bar rule.
 - **Cleaner footer:** the spend figure goes, the context and cache meters stay.
+
+## Agents
+
+See which conversation needs you. [Read more →](./agents)
+
+<div class="features">
+<div>
+
+- **Always in view:** the panel stays at the foot of the sidebar while your projects scroll above it. Collapse the
+  sidebar and the status marks stay.
+- **Five statuses:** blocked, failed, done, working and idle, for conversations in every project.
+- **Two orders:** by project, or by priority with the blocked ones first.
+
+</div>
+<img src="../plugins/agents/images/priority.webp" alt="The agents panel ordered by priority">
+</div>
 
 ## Markdown
 

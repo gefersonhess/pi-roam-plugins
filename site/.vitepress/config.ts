@@ -38,6 +38,10 @@ const groups = [
 		items: [{ text: "Workbench", link: "/workbench" }],
 	},
 	{
+		text: "Keep an eye on agents",
+		items: [{ text: "Agents", link: "/agents" }],
+	},
+	{
 		text: "Write and edit",
 		items: [{ text: "Markdown", link: "/markdown" }],
 	},
@@ -52,7 +56,7 @@ const groups = [
 
 export default defineConfig({
 	title: "Pi Roam plugins",
-	description: "Vim, Workbench, Markdown, LSP and GitHub plugins for Pi Roam: what each does, how to use it, and pictures of it.",
+	description: "Vim, Workbench, Agents, Markdown, LSP and GitHub plugins for Pi Roam: what each does, how to use it, and pictures of it.",
 	base: "/pi-roam-plugins/",
 	srcDir: "..",
 	srcExclude: ["AGENTS.md", "**/CHANGELOG.md", "**/node_modules/**"],
