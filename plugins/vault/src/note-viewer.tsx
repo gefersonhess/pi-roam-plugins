@@ -4,7 +4,7 @@ import type { Context, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ErrorLine, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { FileViewers, type ViewedFile, type ViewerStatus } from "@earendil-works/pi-roam/v1/web/files";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./vault.module.css";
 
 /** The Markdown plugin's viewer: the one a note opens in when it is on. */
@@ -20,9 +20,12 @@ export type NoteViewerProps = {
 	readonly read: (ctx: Context) => Promise<string>;
 	/** Shown while no viewer of Markdown files is on. */
 	readonly fallback: ReactNode;
+	/** Takes the focus into the note (the editor's preview in Read) once shown, and again when this turns true. */
+	readonly focus: boolean;
 };
 
-export function NoteViewer({ workspace, machine, path, name, read, fallback }: NoteViewerProps): ReactNode {
+export function NoteViewer({ workspace, machine, path, name, read, fallback, focus }: NoteViewerProps): ReactNode {
+	const box = useRef<HTMLDivElement>(null);
 	const viewers = useRegistry(FileViewers);
 	const [status, setStatus] = useState<ViewerStatus>({ kind: "loading" });
 	const viewer = useMemo(() => {
@@ -47,10 +50,19 @@ export function NoteViewer({ workspace, machine, path, name, read, fallback }: N
 		}),
 		[workspace, machine, path, name, read],
 	);
+	// Into the note once it shows: the first element taking the focus (the preview in Read, the text in Write), unless
+	// the focus is in it already.
+	const shown = status.kind === "shown";
+	useEffect(() => {
+		if (!focus || !shown) return;
+		const own = box.current;
+		if (own === null || own.contains(document.activeElement)) return;
+		requestAnimationFrame(() => own.querySelector<HTMLElement>('article[tabindex="0"]:not([hidden]), [contenteditable="true"]')?.focus());
+	}, [focus, shown]);
 	if (viewer === undefined) return fallback;
 	const View = viewer.component;
 	return (
-		<div className={styles.viewer} data-vault-viewer={viewer.viewer}>
+		<div className={styles.viewer} data-vault-viewer={viewer.viewer} ref={box}>
 			{status.kind === "failed" ? <ErrorLine text={status.text} /> : null}
 			<View file={file} onStatus={setStatus} />
 		</div>

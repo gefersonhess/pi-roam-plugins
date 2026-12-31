@@ -45,7 +45,7 @@
 }
 
 .appMain {
-	flex: 1 1 auto;
+	height: 100%;
 	min-width: 0;
 	overflow: auto;
 	padding: 20px 24px;
@@ -483,14 +483,12 @@
 
 .preview {
 	display: flex;
-	flex: 0 0 min(44%, 640px);
+	height: 100%;
 	flex-direction: column;
 	gap: 10px;
 	min-width: 0;
-	padding: 20px;
+	padding: 16px 20px;
 	overflow: auto;
-	border-inline-start: 1px solid var(--v-line);
-	background: var(--v-surface);
 }
 
 .viewer {
@@ -510,18 +508,8 @@
 }
 
 @media (max-width: 760px) {
-	.app {
-		flex-direction: column;
-	}
-
 	.appMain {
 		padding: 12px;
-	}
-
-	.preview {
-		flex-basis: auto;
-		border-inline-start: 0;
-		border-top: 1px solid var(--v-line);
 	}
 
 	.matrix,
@@ -534,4 +522,9 @@
 .dashboard[data-layout="pane"] .matrix {
 	grid-auto-flow: row;
 	grid-template-columns: 1fr;
+}
+
+.app > * {
+	flex: 1 1 auto;
+	min-width: 0;
 }

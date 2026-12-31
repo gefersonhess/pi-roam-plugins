@@ -42,8 +42,13 @@ A file that exists already is never overwritten without asking. A journal entry 
 
 ## Reading a note
 
-Pressing a note in the app opens it beside the dashboard in the Markdown plugin's editor, in Read. Write and Both edit
-it there, and it saves as you type.
+Pressing a note in the app opens it in a tab beside the dashboard, in the Markdown plugin's editor, in Read. The note
+takes the focus, so the editor's keys work at once: `j`/`k` scroll, `i` or Esc goes to the text, and with Vim mode on
+(Your settings → Preferences → Editor) the text takes Vim's keys. It saves as you type.
+
+The dashboard and the notes are panes: drag a tab to split them, and move the focus between them with ⌘; and an arrow
+(or `Ctrl+h`/`Ctrl+l` with the Vim plugin). The last note pressed replaces the one before until you double-click its
+tab to keep it.
 
 ![A note open beside the dashboard in the Markdown editor, in Read](images/preview.webp)
 

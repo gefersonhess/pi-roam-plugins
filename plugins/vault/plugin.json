@@ -10,6 +10,7 @@
 		"pi.commands",
 		"pi.environments",
 		"pi.files",
+		"pi.layout",
 		"pi.preferences",
 		"pi.sessions",
 		"pi.transcript"

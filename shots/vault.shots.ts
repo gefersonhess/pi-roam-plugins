@@ -158,13 +158,30 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	await at.reads("org_tags", "[data-vault-dashboard]");
 	await at.shot("tags", "[data-vault-dashboard]");
 
+	// The layout's keys move between the panes: ⌘; ← back to the dashboard.
+	const key = (k: string, code: string, modifiers = 0) =>
+		["keyDown", "keyUp"].reduce(
+			(done, type) => done.then(() => at.browser.call("Input.dispatchKeyEvent", { type, key: k, code, modifiers })),
+			Promise.resolve() as Promise<unknown>,
+		);
+	await key(";", "Semicolon", 4);
+	await key("ArrowLeft", "ArrowLeft");
+	await at.browser.wait("document.activeElement?.closest('[data-vault-dashboard]') !== null || document.activeElement?.querySelector('[data-vault-dashboard]') !== null");
+
 	// A note's chat: its session, working in the vault's folder, the note in the File pane beside it.
 	await at.choose("Notes");
 	// A note pressed in the app opens beside the dashboard in the Markdown editor, in Read.
 	await at.press('[data-note="notes/soil-tests.md"] button');
 	await at.browser.wait("document.querySelector('[data-vault-preview] [data-markdown-editor]')");
 	await at.reads("The east beds need lime.", "[data-vault-preview]");
+	// The note takes the focus, so its keys are the editor's: `i` goes to the text, as in Vim.
+	await at.browser.wait("document.activeElement?.matches('[data-vault-preview] article')");
 	await at.shot("preview");
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
+	await at.browser.call("Input.dispatchKeyEvent", { type: "keyUp", key: "i", code: "KeyI" });
+	await at.browser.wait(
+		"document.activeElement?.matches('[data-vault-preview] [role=textbox]') && [...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === 'Write')",
+	);
 	await at.press('[data-note="notes/soil-tests.md"] [data-vault-chat]');
 	await at.browser.wait("location.pathname.includes('~side/pi.files.file')");
 	await at.reads("Note: soil-tests");
