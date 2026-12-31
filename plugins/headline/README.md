@@ -2,9 +2,16 @@
 
 ![A conversation titled “Fix double charge at checkout”, in the sidebar and above the chat](images/headline.webp)
 
-Names each conversation with a short written title instead of its first message. “hey, can you look at why the c…”
-becomes “Fix double charge at checkout”. The title shows in the sidebar, and above the chat even while the sidebar is
-open.
+Names each conversation by what will be done in it, in 2 to 5 words, instead of by its first message. The name shows in
+the sidebar, and above the chat even while the sidebar is open.
+
+| You write | The conversation is called |
+| :--- | :--- |
+| hey, can you look at why the checkout page charges people twice? | Fix double charge at checkout |
+| is it worth moving from Jest to Vitest? | Compare Jest and Vitest |
+| read the docs folder, then we need a page about webhooks | Write webhooks page |
+
+These are the examples the model is given. Its own wording varies.
 
 ## Use it
 

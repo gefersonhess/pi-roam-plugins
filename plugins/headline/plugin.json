@@ -3,6 +3,6 @@
 	"name": "gefersonhess.headline",
 	"version": "0.1.0",
 	"title": "Headline",
-	"description": "Names each conversation with a short written title and keeps it in sight above the chat.",
+	"description": "Names each conversation by what will be done in it, in a few words, and keeps it in sight above the chat.",
 	"requires": ["pi.chrome", "pi.coding", "pi.sessions"]
 }
