@@ -12,6 +12,8 @@ export const messages = markdownPlugin.messages({
 		vimHint: "Vim's modes and motions in the Markdown editor: Esc for Normal mode, :w to save",
 		vimOff: "Off",
 		vimOn: "On",
+		justifyTitle: "Justify text",
+		justifyHint: "Paragraphs and lists in the preview line up at both edges",
 		typewriterTitle: "Typewriter",
 		typewriterHint: "The line you write stays in the middle of the pane",
 		focusTitle: "Focus",

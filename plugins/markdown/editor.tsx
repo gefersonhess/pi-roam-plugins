@@ -56,6 +56,7 @@ import { OutlineMenu } from "./outline-menu.tsx";
 import {
 	FocusMode,
 	FoldOnOpen,
+	JustifyText,
 	type KeyMode,
 	ProseChecks,
 	type ProseMode,
@@ -117,6 +118,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [keyMode] = usePreference(VimMode);
 	const [vimrcText] = usePreference(VimRc);
 	const [foldLevel] = usePreference(FoldOnOpen);
+	const [justify] = usePreference(JustifyText);
 	const [typewriterSet] = usePreference(Typewriter);
 	const [focusSet] = usePreference(FocusMode);
 	const [zenWhere] = usePreference(ZenWhere);
@@ -918,6 +920,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				<article
 					aria-label={t("preview")}
 					className={styles.preview}
+					data-justify={justify}
 					hidden={fieldView === "write"}
 					onBlur={() => setLeader(null)}
 					onClick={(event) => foldFromPreview(event.target)}

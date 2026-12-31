@@ -30,6 +30,13 @@ export const FoldOnOpen = markdownPlugin.preference<FoldLevel>("fold-on-open", {
 	default: "off",
 });
 
+/** Whether paragraphs and list items reach both edges in the preview. On until they turn it off. */
+export const JustifyText = markdownPlugin.preference<"off" | "on">("justify", {
+	version: 1,
+	schema: oneOf("off", "on"),
+	default: "on",
+});
+
 /** Whether the cursor's line stays in the middle of the pane: typewriter scrolling. */
 export const Typewriter = markdownPlugin.preference<"off" | "on">("typewriter", {
 	version: 1,

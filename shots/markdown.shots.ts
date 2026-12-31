@@ -33,7 +33,7 @@ Beds go in the sunny corner first. **Tomatoes** need the most light, so they get
 
 const ANSWER = "I wrote the plan to `/tmp/garden/plan.md`, with a bed table and a to-do list.";
 
-it("the editor with editable properties beside a session", async (t) => {
+it("a note in Read beside a session", async (t) => {
 	const folder = await folderNamed(t, "garden");
 	await writeFile(join(folder, "plan.md"), NOTE);
 
