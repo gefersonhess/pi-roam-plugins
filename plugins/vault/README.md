@@ -65,7 +65,7 @@ Pi's own leader, Ctrl+Space (the Vim plugin's), works here too.
 ## Reading a note
 
 Pressing a note in the app opens it in a tab beside the dashboard, in the Markdown plugin's editor, in Read. The note
-takes the focus, so the editor's keys work at once: `j`/`k` scroll, `i` or Esc goes to the text, and with Vim mode on
+takes the focus, so the editor's keys work at once: `j`/`k` scroll, `i` goes to the text, and with Vim mode on
 (Your settings → Preferences → Markdown editor → Vim mode) the text takes Vim's keys. It saves as you type.
 
 The dashboard and the notes are panes: drag a tab to split them, and move the focus between them with ⌘; and an arrow

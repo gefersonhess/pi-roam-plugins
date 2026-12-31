@@ -157,6 +157,11 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 			`document.querySelector('[data-vault-dashboard] [data-cursor]')?.dataset.path === ${JSON.stringify(path)}`,
 		);
 	await cursorOn("tasks/tool-shed.md");
+	// The Vim plugin's jump hints work over the dashboard too, and Esc puts them away.
+	await key("f", "KeyF");
+	await at.browser.wait("document.querySelector('[data-vim-hints]') !== null");
+	await key("Escape", "Escape");
+	await at.browser.wait("document.querySelector('[data-vim-hints]') === null");
 	await key("l", "KeyL");
 	await cursorOn("tasks/water-rota.md");
 	await key("j", "KeyJ");

@@ -356,7 +356,8 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 				data-layout={props.layout}
 				data-vault-dashboard=""
 				onKeyDown={onKeyDown}
-				onMouseDown={(event) => {
+				// A press or a jump hint (the Vim plugin's `f`, which clicks) puts the cursor on its item.
+				onClickCapture={(event) => {
 					const item = (event.target as HTMLElement).closest<HTMLElement>("[data-item]");
 					if (item?.dataset.item !== undefined) setCursor(item.dataset.item);
 				}}
