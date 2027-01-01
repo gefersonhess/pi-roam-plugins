@@ -217,7 +217,7 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	await at.reads("Both", "[data-markdown-leader]");
 	await at.shot("leader", "[data-vault-preview]");
 	await key("b", "KeyB");
-	await at.browser.wait(shows("Both"));
+	await at.browser.wait(`${shows("Both")} && document.activeElement?.matches('[data-vault-preview] [role=textbox]')`);
 	// In the text without Vim, Space types: Esc goes back to Read, i to Live.
 	await key("Escape", "Escape");
 	await at.browser.wait(`${shows("Read")} && document.activeElement?.matches('[data-vault-preview] article')`);
