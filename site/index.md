@@ -18,7 +18,7 @@ doing, find conversations by a written title, edit Markdown files, run your note
 <a href="./workbench"><img src="../plugins/workbench/images/workbench.webp" alt=""><strong>Workbench</strong><span>A wide conversation column, full-width prompts, quiet code blocks, short file chips and a focus signal for split panes.</span></a>
 <a href="./agents"><img src="../plugins/agents/images/agents.webp" alt=""><strong>Agents</strong><span>A panel at the foot of the sidebar that always shows your conversations and whether each is blocked, working, done or idle.</span></a>
 <a href="./headline"><img src="../plugins/headline/images/headline.webp" alt=""><strong>Headline</strong><span>Names each conversation by what will be done in it, in a few words, and keeps it in sight above the chat.</span></a>
-<a href="./markdown"><img src="../plugins/markdown/images/editor.webp" alt=""><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine: saves as you type, merges outside changes, preview, outline, links and Vim mode.</span></a>
+<a href="./markdown"><img src="../plugins/markdown/images/live.webp" alt=""><strong>Markdown</strong><span>An editor for <code>.md</code> files on a machine with a Live view as Obsidian's: saves as you type, merges outside changes, outline, links and Vim mode.</span></a>
 <a href="./vault"><img src="../plugins/vault/images/dashboard.webp" alt=""><strong>Vault</strong><span>Your Markdown vault's tasks on a board and a matrix, meeting actions, tags and where they come from, and a chat per note.</span></a>
 <a href="./lsp"><img src="../plugins/lsp/images/diagnostics.webp" alt=""><strong>LSP</strong><span>Diagnostics, hover, definition, references and symbols from gopls, vtsls, pyright or rust-analyzer, as agent tools.</span></a>
 <a href="./github"><img src="../plugins/github/images/settings.webp" alt=""><strong>GitHub</strong><span>One connector for github.com and GitHub Enterprise hosts: tokens from Vault or your shell, rate limits in Settings.</span></a>
@@ -105,8 +105,8 @@ Edit the Markdown files on your machine in Pi. [Read more →](./markdown)
 
 - **The file is the text:** saves about a second after you stop typing, and merges changes made elsewhere by lines,
   so Neovim, Obsidian, git and agents keep working on the same files.
-- **Write, Both and Read:** the source, the preview beside it, or the preview alone, with formulas, diagrams and Jira
-  blocks.
+- **Live, Write, Both and Read:** Live edits the note as it reads (Obsidian's Live Preview: marks hidden, tables and
+  diagrams drawn, the cursor's line as written); or the source, the preview beside it, or the preview alone.
 - **Typing help:** `/` inserts tables, lists and diagrams; toolbars for selections and tables; properties from the
   frontmatter; outline, find and replace, folds.
 - **Links:** `[[` picks a note, or a Pi session, place or thing; `gd` follows the link under the cursor.
