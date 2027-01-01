@@ -10,7 +10,8 @@ files.
 
 Live is the editor with the note drawn as it reads, as Obsidian's Live Preview. Move with the arrow keys or Vim's
 motions: the line the cursor is on shows its Markdown as written, and a table, diagram or picture shows as written
-while the cursor is in it, so you edit it as text. `j` or `k` onto a table stops on it.
+while the cursor is in it, so you edit it as text. `j` or `k` onto a table stops on it. A picture (`![](a.png)`,
+`![[a.png]]`) is found as Obsidian finds it: beside the note, from the vault's root, else anywhere in the vault.
 
 ![The cursor in the table: its Markdown shows as written, with the table toolbar; the rest stays drawn](images/live-revealed.webp)
 
