@@ -8,7 +8,7 @@ describe("the note's leader", () => {
 		const table = leaderTable(undefined);
 		const step = leaderStep(table, ["v"]);
 		assert.equal(step.kind, "more");
-		assert.deepEqual(step.kind === "more" ? step.next.map((each) => each.key) : [], ["b", "r", "w"]);
+		assert.deepEqual(step.kind === "more" ? step.next.map((each) => each.key) : [], ["b", "l", "r", "w"]);
 		const run = leaderStep(table, ["v", "b"]);
 		assert.deepEqual(run.kind === "run" ? run.entry.resolved : undefined, { kind: "editor", action: "viewBoth" });
 		assert.equal(leaderStep(table, ["q"]).kind, "none");

@@ -1,6 +1,6 @@
-// The Markdown plugin on the page: the editor as the viewer Markdown files open in, in Read, in the File pane (Pi
-// Roam's rendered view and the text view stay choices; `first-viewer.ts` moves a file off the rendered one), its Vim
-// mode row in Your settings, and its texts.
+// The Markdown plugin on the page: the editor as the viewer Markdown files open in, in Live (or the view the person chose), in the File pane (Pi
+// Roam's rendered view and the text view stay choices; `first-viewer.ts` moves a file off the rendered one), its rows
+// in Your settings (Open notes in, Vim mode and the rest), and its texts.
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { command, KeyboardIcon, pageHold } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
@@ -12,7 +12,16 @@ import { FirstViewerHold } from "./first-viewer.ts";
 import { FoldPicker } from "./fold-picker.tsx";
 import { messages } from "./messages.ts";
 import { markdownPlugin } from "./plugin.ts";
-import { FocusMode, FoldOnOpen, JustifyText, ProseChecks, Typewriter, VimMode, ZenWhere } from "./preferences.ts";
+import {
+	FocusMode,
+	FoldOnOpen,
+	JustifyText,
+	OpenIn,
+	ProseChecks,
+	Typewriter,
+	VimMode,
+	ZenWhere,
+} from "./preferences.ts";
 import { ProsePicker } from "./prose-picker.tsx";
 import { VimPicker } from "./vim-picker.tsx";
 import { VimrcSection } from "./vimrc-section.tsx";
@@ -25,6 +34,13 @@ export default defineFacet((_host, self) => {
 		extensions: ["md", "markdown", "mdown", "mkd"],
 		holds: "text",
 		component: MarkdownEditor,
+	});
+	preferenceView(self, {
+		preference: OpenIn,
+		title: messages.message("openInTitle"),
+		group: messages.message("editorGroup"),
+		description: messages.message("openInHint"),
+		component: OPEN_IN_PICKER,
 	});
 	preferenceView(self, {
 		preference: VimMode,
@@ -77,6 +93,15 @@ const JUSTIFY_PICKER = choicePicker(JustifyText, [
 	{ value: "off", label: (t) => t("vimOff") },
 	{ value: "on", label: (t) => t("vimOn") },
 ]);
+
+/** The view a note opens in. */
+const OPEN_IN_PICKER = choicePicker(OpenIn, [
+	{ value: "live", label: (t) => t("openInLive") },
+	{ value: "read", label: (t) => t("openInRead") },
+	{ value: "write", label: (t) => t("openInWrite") },
+]);
+
+/** The writing modes' rows: Off or On, and where zen mode writes. */
 const TYPEWRITER_PICKER = choicePicker(Typewriter, [
 	{ value: "off", label: (t) => t("vimOff") },
 	{ value: "on", label: (t) => t("vimOn") },

@@ -50,6 +50,14 @@ export function applyVimrc(text: string): Vimrc {
 	}
 	// The note's leader chords (`leader.ts`), in Normal mode: before the vimrc's own maps, which win for the same keys.
 	const leader = leaderOf(vimrc);
+	// Vim takes a key that is a whole command at once, even when longer maps start with it: Space (a motion right)
+	// would never wait for the chord. So a Space leader frees Space (its default, in every mode), as `unmap <Space>` does.
+	if (leader === "<Space>")
+		try {
+			Vim.unmap("<Space>", undefined as unknown as string);
+		} catch {
+			// Unmapped already (the vimrc's own `unmap <Space>`).
+		}
 	for (const { keys, action } of LEADER_DEFAULTS) {
 		const name = `md_${action}`;
 		Vim.defineEx(name, name, (cm: { readonly cm6?: EditorView }) => {

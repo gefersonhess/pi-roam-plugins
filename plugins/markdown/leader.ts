@@ -23,9 +23,10 @@ export const LEADER_DEFAULTS: readonly {
 }[] = [
 	{ keys: "vr", label: "Read", action: "viewRead" },
 	{ keys: "vw", label: "Write", action: "viewWrite" },
+	{ keys: "vl", label: "Live", action: "viewLive" },
 	{ keys: "vb", label: "Both", action: "viewBoth" },
-	{ keys: "cp", label: "Write ↔ Both", action: "toggleSource" },
-	{ keys: "cP", label: "Read ↔ Write", action: "togglePreview" },
+	{ keys: "cp", label: "Live ↔ Write", action: "toggleSource" },
+	{ keys: "cP", label: "Read ↔ Live", action: "togglePreview" },
 	{ keys: "z", label: "Zen mode", action: "zen" },
 	{ keys: "o", label: "Outline", action: "outline" },
 ];

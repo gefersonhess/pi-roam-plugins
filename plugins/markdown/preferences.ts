@@ -37,6 +37,16 @@ export const JustifyText = markdownPlugin.preference<"off" | "on">("justify", {
 	default: "on",
 });
 
+/** The view a note opens in: Live (the text drawn as it reads, editable), Read, or Write (the Markdown as written). */
+export type OpenIn = "live" | "read" | "write";
+
+/** The person's view a note opens in, for all of their pages. Live until they choose another. */
+export const OpenIn = markdownPlugin.preference<OpenIn>("open-in", {
+	version: 1,
+	schema: oneOf("live", "read", "write"),
+	default: "live",
+});
+
 /** Whether the cursor's line stays in the middle of the pane: typewriter scrolling. */
 export const Typewriter = markdownPlugin.preference<"off" | "on">("typewriter", {
 	version: 1,

@@ -47,6 +47,13 @@ import { Insertions } from "./insertions.tsx";
 import { PREVIEW_COMPONENTS } from "./jira-block.tsx";
 import { leaderStep, leaderTable, tokenOf } from "./leader.ts";
 import { LinkPicker } from "./link-picker.tsx";
+import { liveBlocks } from "./live-blocks.ts";
+import { pictureUrlFor } from "./live-host.ts";
+import { liveInline } from "./live-inline.ts";
+import { LivePortals } from "./live-portals.tsx";
+import { LIVE, LIVE_HOST, type LiveHost } from "./live-shared.ts";
+import { mirrorPageStyles } from "./live-styles.ts";
+import { LIVE_THEME } from "./live-theme.ts";
 import { MATH } from "./math-view.ts";
 import { merge3 } from "./merge.ts";
 import { messages } from "./messages.ts";
@@ -58,6 +65,7 @@ import {
 	FoldOnOpen,
 	JustifyText,
 	type KeyMode,
+	OpenIn,
 	ProseChecks,
 	type ProseMode,
 	Typewriter,
@@ -122,6 +130,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [typewriterSet] = usePreference(Typewriter);
 	const [focusSet] = usePreference(FocusMode);
 	const [zenWhere] = usePreference(ZenWhere);
+	const [openIn] = usePreference(OpenIn);
 	// The writing modes: the person's settings, which `:typewriter` and `:focus` switch for this note, and zen mode,
 	// which turns both on while it lasts.
 	const [typewriterOn, setTypewriterOn] = useState(typewriterSet === "on");
@@ -169,6 +178,23 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				setWhere(url.kind === "done" ? (whereIn(url.value, file.path) ?? null) : null);
 			});
 	}, [own, file]);
+	// Live's side of the page (`live-shared.ts`): a picture the note names, read off its machine, and a link pressed,
+	// followed as `gd` follows it. One for the editor's life; what it needs is read through refs.
+	const whereNow = useRef(where);
+	whereNow.current = where;
+	const filePath = useRef(file.path);
+	filePath.current = file.path;
+	const followNow = useRef<(link: string | undefined) => void>(() => {});
+	const host = useMemo<LiveHost>(
+		() => ({
+			pictureUrl: (path) => {
+				const at = whereNow.current;
+				return at ? pictureUrlFor(at, filePath.current, path) : undefined;
+			},
+			follow: (link) => followNow.current(link),
+		}),
+		[],
+	);
 	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, STAMP_READ);
 	const held = hold.kind === "ready" ? hold.held : undefined;
 	const action = useAction(held);
@@ -179,6 +205,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const [made, setMade] = useState<EditorView | undefined>(undefined);
 	const [shown, setShown] = useState<Shown | undefined>(undefined);
 	const view = useRef<EditorView | undefined>(undefined);
+	const hadFocus = useRef(false);
 	const base = useRef<Base | undefined>(undefined);
 	const busy = useRef(false);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -186,8 +213,21 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const rereadAgain = useRef(false);
 	const preview = useRef<HTMLElement>(null);
 	const [source, setSource] = useState("");
-	// A note opens in Read, presented; `i`, Esc or the Write tab go to the text.
-	const [fieldView, setFieldView] = useState<FieldView>("read");
+	// A note opens in the person's view (Live unless they chose Read or Write). Until a view is chosen here, a late
+	// answer of the preference still moves it.
+	const [fieldView, setView] = useState<FieldView>(openIn);
+	const viewChosen = useRef(false);
+	const setFieldView = (to: FieldView | ((was: FieldView) => FieldView)) => {
+		viewChosen.current = true;
+		setView(to);
+	};
+	useEffect(() => {
+		if (!viewChosen.current) setView(openIn);
+	}, [openIn]);
+	// The view with the text `i` goes to from Read: the last of Live and Write shown, at first Live unless the note
+	// opens in Write.
+	const textView = useRef<"live" | "write">(openIn === "write" ? "write" : "live");
+	if (fieldView === "live" || fieldView === "write") textView.current = fieldView;
 	const [folded, setFolded] = useState<readonly number[]>(NONE_FOLDED);
 	const [notes, setNotes] = useState<readonly string[] | undefined>(undefined);
 	const [finding, setFinding] = useState<Finding | null>(null);
@@ -332,6 +372,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		element.setAttribute("aria-multiline", "true");
 		element.setAttribute("aria-label", file.name);
 		const shadow = element.shadowRoot ?? shadowOf(element);
+		// The page's style sheets in the shadow root too: Live's blocks are drawn by the preview's components.
+		const stopMirror = mirrorPageStyles(shadow);
 		const holder = element.ownerDocument.createElement("div");
 		shadow.append(holder);
 		const editor = new EditorView({
@@ -348,6 +390,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					OPTIONS.of(optionsExtension(optionsNow.current)),
 					MODES.of(modesNow.current),
 					FOLDING,
+					LIVE_VIEW.of(liveFor(fieldViewNow.current, host)),
 					WRITABLE.of(writableAs(text.writable)),
 					Prec.highest(
 						keymap.of([
@@ -429,13 +472,27 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		setMade(editor);
 		setSource(text.text);
 		onStatus({ kind: "shown" });
+		// A text read again makes the editor anew: the focus the old one had goes on in this one, not to the page.
+		if (hadFocus.current) {
+			hadFocus.current = false;
+			requestAnimationFrame(() => {
+				if (document.activeElement === document.body || document.activeElement === null) editor.focus();
+			});
+		}
 		return () => {
+			hadFocus.current = editor.hasFocus;
 			view.current = undefined;
 			setMade(undefined);
 			editor.destroy();
 			holder.remove();
+			stopMirror();
 		};
 	}, [text]);
+
+	// Live's drawing follows the view: on in Live, off in the others (the text shows as written in Write and Both).
+	useEffect(() => {
+		made?.dispatch({ effects: LIVE_VIEW.reconfigure(liveFor(fieldView, host)) });
+	}, [made, fieldView, host]);
 
 	// The key mode and the vimrc's options follow the person's preferences, in every open editor at once.
 	useEffect(() => {
@@ -575,10 +632,13 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				return outlineBox.current?.querySelector("button")?.click();
 			case "find":
 				return setFinding(findingIn(editor));
+			// As Obsidian's: its source mode is Write, its live preview Live, its reading view Read.
 			case "toggleSource":
-				return setFieldView((was) => (was === "write" ? "both" : "write"));
+				return setFieldView((was) => (was === "write" ? "live" : "write"));
 			case "togglePreview":
-				return setFieldView((was) => (was === "read" ? "write" : "read"));
+				return setFieldView((was) => (was === "read" ? "live" : "read"));
+			case "viewLive":
+				return setFieldView("live");
 			case "viewRead":
 				return setFieldView("read");
 			case "viewWrite":
@@ -649,6 +709,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				else side.open(FilePane, { machine: where.machine, path: found.value.path });
 			});
 	};
+
+	followNow.current = follow;
 
 	// Unsaved text is saved when the pane goes.
 	useEffect(
@@ -728,7 +790,8 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	}, []);
 	// The preview shows the editor's folds, after each drawing of it.
 	useLayoutEffect(() => {
-		if (preview.current !== null && fieldView !== "write") foldPreview(preview.current, folded);
+		if (preview.current !== null && fieldView !== "write" && fieldView !== "live")
+			foldPreview(preview.current, folded);
 	});
 	// A heading pressed in the preview folds or unfolds its section, in both.
 	const foldFromPreview = (target: EventTarget) => {
@@ -778,7 +841,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			else if (key === "C-u" || key === "PageUp") by(-half);
 			else if (key === "G" || key === "End") scroller.scrollTo({ top: scroller.scrollHeight });
 			else if (sequence === "gg" || key === "Home") scroller.scrollTo({ top: 0 });
-			else if (key === "i") look("write");
+			else if (key === "i") look(textView.current);
 			else if (key === "g") pending.current = sequence;
 			else return false;
 			return true;
@@ -921,7 +984,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					aria-label={t("preview")}
 					className={styles.preview}
 					data-justify={justify}
-					hidden={fieldView === "write"}
+					hidden={fieldView === "write" || fieldView === "live"}
 					onBlur={() => setLeader(null)}
 					onClick={(event) => foldFromPreview(event.target)}
 					onKeyDown={readKeys}
@@ -933,6 +996,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 					<Markdown allowedTags={githubTags} components={PREVIEW_COMPONENTS} text={read} />
 				</article>
 			</div>
+			{/* Live's drawn blocks, portalled into the text: here, outside the elements that take presses and keys, as
+			React's events go up its tree, not the page's. */}
+			<LivePortals view={made} />
 			{leaderShown?.kind === "more" && (
 				<div aria-live="polite" className={styles.leader} data-markdown-leader="">
 					<span className={styles.leaderKeys}>{["Space", ...(leaderKeys ?? [])].join(" ")}</span>
@@ -997,8 +1063,19 @@ const STAYS: ReadonlySet<EditorAction> = new Set([
 	"date",
 	"toggleSource",
 	"viewWrite",
+	"viewLive",
 	"viewBoth",
 ]);
+
+/** Live's drawing of the text (`live-shared.ts`), while the view is Live. */
+const LIVE_VIEW = new Compartment();
+
+/** Live's extensions for view `view`, with the page's side `host`; none outside Live. */
+function liveFor(view: FieldView, host: LiveHost): Extension {
+	return view === "live"
+		? [LIVE_THEME, liveInline, liveBlocks, LIVE_HOST.of(host), EditorView.editorAttributes.of({ class: LIVE.root })]
+		: [];
+}
 
 /** The vimrc's options: line numbers, the caret's line, the room kept around the caret. */
 const OPTIONS = new Compartment();

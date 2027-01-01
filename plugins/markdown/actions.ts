@@ -13,6 +13,7 @@ export const EDITOR_ACTIONS = [
 	"togglePreview",
 	"viewRead",
 	"viewWrite",
+	"viewLive",
 	"viewBoth",
 	"foldToggle",
 	"foldAll",
