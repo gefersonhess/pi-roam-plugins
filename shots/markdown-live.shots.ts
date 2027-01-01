@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
@@ -34,6 +34,8 @@ Beds go in the **sunny corner** first, see [[Soil test results|the soil tests]] 
 
 ---
 
+![[sprout.png]]
+
 \`\`\`mermaid
 graph LR
   Seeds --> Beds --> Harvest
@@ -41,6 +43,12 @@ graph LR
 
 Read more on [the club's site](https://example.org/garden).
 `;
+
+/** A small green picture (a PNG of 24 by 24). */
+const SPROUT = Buffer.from(
+	"iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAH0lEQVR4nGOwWRBAFcQwatCoQaMGjRo0atCoQQNvEAAlMqMfX2W4hQAAAABJRU5ErkJggg==",
+	"base64",
+);
 
 const ANSWER = "I wrote the plan to `/tmp/garden-live/plan.md`.";
 
@@ -52,6 +60,10 @@ it("Live: the note drawn as it reads, the cursor's line as written, the blocks d
 	const folder = await folderNamed(t, "garden-live");
 	const file = join(folder, "plan.md");
 	await writeFile(file, NOTE);
+	// A vault, as Obsidian's: its picture kept in another folder, named by its name alone.
+	await mkdir(join(folder, ".obsidian"));
+	await mkdir(join(folder, "assets", "pictures"), { recursive: true });
+	await writeFile(join(folder, "assets", "pictures", "sprout.png"), SPROUT);
 
 	const at = await stage(t, "markdown", { viewport: { ...WINDOW, width: 1440, height: 900 } });
 	await at.browser.colorScheme("light");
@@ -92,7 +104,6 @@ it("Live: the note drawn as it reads, the cursor's line as written, the blocks d
 	await at.browser.evaluate(
 		"document.querySelector('[data-markdown-editor] [role=textbox]').shadowRoot.querySelector('.cm-content').focus()",
 	);
-	if (process.env.LIVE_DEBUG) console.log(await at.browser.evaluate(SHOWN));
 
 	// 3. A checkbox press ticks it in the file.
 	const inEditor = (selector: string) =>
@@ -109,6 +120,9 @@ it("Live: the note drawn as it reads, the cursor's line as written, the blocks d
 	for (let i = 0; i < 40 && !(await saved()).includes("- [x] Build the raised bed"); i++)
 		await new Promise((done) => setTimeout(done, 100));
 	assert.ok((await saved()).includes("- [x] Build the raised bed"), "the checkbox ticked the file");
+
+	// The picture, found in the vault by its name, as Obsidian finds it.
+	await at.browser.wait(`${inEditor("img.md-live-picture, .md-live-picture img")}?.naturalWidth > 0`);
 
 	// 4. The lower half: callout, rule, diagram, link.
 	await at.browser.evaluate(

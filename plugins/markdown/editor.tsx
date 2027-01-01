@@ -11,6 +11,7 @@ import { githubTags } from "@earendil-works/elanor-markdown/core";
 import { Markdown } from "@earendil-works/elanor-markdown/react";
 import { IconButton, Text } from "@earendil-works/elanor-react";
 import type { ThingId, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { Files } from "@earendil-works/pi-roam/v1/files";
 import {
 	CloseIcon,
 	navigate,
@@ -48,7 +49,7 @@ import { PREVIEW_COMPONENTS } from "./jira-block.tsx";
 import { leaderStep, leaderTable, tokenOf } from "./leader.ts";
 import { LinkPicker } from "./link-picker.tsx";
 import { liveBlocks } from "./live-blocks.ts";
-import { pictureUrlFor } from "./live-host.ts";
+import { pictureAt } from "./live-host.ts";
 import { liveInline } from "./live-inline.ts";
 import { LivePortals } from "./live-portals.tsx";
 import { LIVE, LIVE_HOST, type LiveHost } from "./live-shared.ts";
@@ -178,28 +179,55 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 				setWhere(url.kind === "done" ? (whereIn(url.value, file.path) ?? null) : null);
 			});
 	}, [own, file]);
+	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, STAMP_READ);
+	const held = hold.kind === "ready" ? hold.held : undefined;
+	const action = useAction(held);
+	const [text, setText] = useState<{ readonly text: string; readonly writable: boolean } | undefined>(undefined);
 	// Live's side of the page (`live-shared.ts`): a picture the note names, read off its machine, and a link pressed,
-	// followed as `gd` follows it. One for the editor's life; what it needs is read through refs.
+	// followed as `gd` follows it. A picture is found as Obsidian finds it (`locate`: beside the note, from the vault's
+	// root, else the one file of that name in the vault), once per name; until it is found its text shows.
 	const whereNow = useRef(where);
 	whereNow.current = where;
 	const filePath = useRef(file.path);
 	filePath.current = file.path;
 	const followNow = useRef<(link: string | undefined) => void>(() => {});
+	const files = useHeld(Files, where ?? undefined, []);
+	const filesNow = files.kind === "ready" ? files.held.plain : undefined;
+	const [pictures, setPictures] = useState<ReadonlyMap<string, string | null>>(() => new Map());
+	const askedPictures = useRef(new Set<string>());
+	const findPicture = useRef<(path: string) => void>(() => {});
+	findPicture.current = (path) => {
+		const named = pictureAt(filePath.current, path);
+		if (filesNow === undefined || named?.kind !== "file" || askedPictures.current.has(path)) return;
+		askedPictures.current.add(path);
+		void action
+			.overlap(async (ctx) => {
+				// Found as Obsidian finds it where the machine may be asked (Use); else where the note names it.
+				const located = canLocate && held !== undefined ? await held.plain.locate({ link: path }, ctx) : undefined;
+				const at = located?.kind === "found" ? located.path : named.path;
+				// A day: a picture drawn again (revealed, then drawn) fetches its address again.
+				return (await filesNow.download({ path: at, lasts: "day" }, ctx)).url;
+			})
+			.then((signed) => {
+				setPictures((was) => new Map(was).set(path, signed.kind === "done" ? signed.value : null));
+			});
+	};
+	const canLocate = held !== undefined && text?.writable === true;
 	const host = useMemo<LiveHost>(
 		() => ({
 			pictureUrl: (path) => {
-				const at = whereNow.current;
-				return at ? pictureUrlFor(at, filePath.current, path) : undefined;
+				const named = pictureAt(filePath.current, path);
+				if (named === undefined) return undefined;
+				if (named.kind === "web") return named.url;
+				const signed = pictures.get(path);
+				if (signed === undefined) queueMicrotask(() => findPicture.current(path));
+				return signed ?? undefined;
 			},
 			follow: (link) => followNow.current(link),
 		}),
-		[],
+		[pictures],
 	);
-	const hold = useHeld(MarkdownFile, where ? { ...where, path: file.path } : undefined, STAMP_READ);
-	const held = hold.kind === "ready" ? hold.held : undefined;
-	const action = useAction(held);
 	const [status, setStatus] = useState<Status>({ kind: "saved" });
-	const [text, setText] = useState<{ readonly text: string; readonly writable: boolean } | undefined>(undefined);
 	const parent = useRef<HTMLDivElement>(null);
 	const box = useRef<HTMLDivElement>(null);
 	const [made, setMade] = useState<EditorView | undefined>(undefined);
