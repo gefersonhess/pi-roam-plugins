@@ -57,9 +57,12 @@ export function NoteViewer({ workspace, machine, path, name, read, fallback, foc
 		if (!focus || !shown) return;
 		const own = box.current;
 		if (own === null || own.contains(document.activeElement)) return;
-		requestAnimationFrame(() =>
-			own.querySelector<HTMLElement>('article[tabindex="0"]:not([hidden]), [contenteditable="true"]')?.focus(),
-		);
+		requestAnimationFrame(() => {
+			// The preview in Read; else the text, in the editor's shadow root (Write, Live).
+			const preview = own.querySelector<HTMLElement>('article[tabindex="0"]:not([hidden])');
+			const host = own.querySelector<HTMLElement>("[role=textbox]");
+			(preview ?? host?.shadowRoot?.querySelector<HTMLElement>(".cm-content"))?.focus();
+		});
 	}, [focus, shown]);
 	if (viewer === undefined) return fallback;
 	const View = viewer.component;

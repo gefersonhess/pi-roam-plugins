@@ -193,31 +193,36 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 
 	// A note's chat: its session, working in the vault's folder, the note in the File pane beside it.
 	await at.choose("Notes");
-	// A note pressed in the app opens beside the dashboard in the Markdown editor, in Read.
+	// A note pressed in the app opens beside the dashboard in the Markdown editor, in Live, the focus in its text.
 	await at.press('[data-note="notes/soil-tests.md"] button');
 	await at.browser.wait("document.querySelector('[data-vault-preview] [data-markdown-editor]')");
-	await at.reads("The east beds need lime.", "[data-vault-preview]");
-	// The note takes the focus, so its keys are the editor's: `i` goes to the text, as in Vim.
-	await at.browser.wait("document.activeElement?.matches('[data-vault-preview] article')");
+	const shows = (view: string) =>
+		`[...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === '${view}')`;
+	const noteText =
+		"(document.querySelector('[data-vault-preview] [role=textbox]')?.shadowRoot?.querySelector('.cm-content')?.innerText ?? '')";
+	await at.browser.wait(`${shows("Live")} && ${noteText}.includes("The east beds need lime.")`);
+	if (process.env.VAULT_DEBUG)
+		for (let i = 0; i < 6; i++) {
+			console.log(await at.browser.evaluate("(document.activeElement?.tagName ?? '') + ' ' + (document.activeElement?.className ?? '') + ' ' + (document.activeElement?.getAttribute('role') ?? '') + ' ' + (document.activeElement?.shadowRoot?.activeElement?.className ?? '')"));
+			await new Promise((done) => setTimeout(done, 300));
+		}
+	await at.browser.wait("document.activeElement?.matches('[data-vault-preview] [role=textbox]')");
 	await at.shot("preview");
-	// The note's own leader: Space, then v b for Both; its next keys show meanwhile.
+	// Esc goes to Read, where the note's own leader takes keys: Space v b for Both, its next keys shown meanwhile.
+	await key("Escape", "Escape");
+	await at.browser.wait(`${shows("Read")} && document.activeElement?.matches('[data-vault-preview] article')`);
 	await key(" ", "Space");
 	await at.reads("Outline", "[data-markdown-leader]");
 	await key("v", "KeyV");
 	await at.reads("Both", "[data-markdown-leader]");
 	await at.shot("leader", "[data-vault-preview]");
 	await key("b", "KeyB");
-	const shows = (view: string) =>
-		`[...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === '${view}')`;
 	await at.browser.wait(shows("Both"));
-	// In the text without Vim, Space types: Esc goes back to Read.
+	// In the text without Vim, Space types: Esc goes back to Read, i to Live.
 	await key("Escape", "Escape");
 	await at.browser.wait(`${shows("Read")} && document.activeElement?.matches('[data-vault-preview] article')`);
-	await at.browser.call("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
-	await at.browser.call("Input.dispatchKeyEvent", { type: "keyUp", key: "i", code: "KeyI" });
-	await at.browser.wait(
-		"document.activeElement?.matches('[data-vault-preview] [role=textbox]') && [...document.querySelectorAll('[data-vault-preview] [aria-pressed=true], [data-vault-preview] [aria-checked=true], [data-vault-preview] [aria-selected=true]')].some((e) => e.textContent === 'Write')",
-	);
+	await key("i", "KeyI");
+	await at.browser.wait(`document.activeElement?.matches('[data-vault-preview] [role=textbox]') && ${shows("Live")}`);
 	// Pi's leader, Ctrl+Space (the Vim plugin's), works from inside the note too: Ctrl+Space h, back to the dashboard.
 	await key(" ", "Space", 2);
 	await key("h", "KeyH");
@@ -240,9 +245,11 @@ it("the vault's dashboard, its matrix, its tags, and a note beside a session", a
 	await at.reads("Order seeds for spring", "[data-vault-pane]");
 	await at.shot("pane");
 
-	// A note pressed in the pane opens in the File pane with the focus in it: j scrolls it in Read.
+	// A note pressed in the pane opens in the File pane with the focus in it; Esc to Read, where j scrolls it.
 	await at.press("[data-vault-pane] [role=tab]:nth-child(4)");
 	await at.press('[data-vault-pane] [data-note="notes/soil-tests.md"] button');
+	await at.browser.wait("document.activeElement?.matches('[data-markdown-editor] [role=textbox]')");
+	await key("Escape", "Escape");
 	await at.browser.wait("document.activeElement?.matches('[data-markdown-editor] article')");
 	const scrolled =
 		"(() => { const e = document.activeElement; for (let a = e.parentElement; a; a = a.parentElement) { const o = getComputedStyle(a).overflowY; if ((o === 'auto' || o === 'scroll') && a.scrollHeight > a.clientHeight) return a.scrollTop; } return document.scrollingElement.scrollTop; })()";
