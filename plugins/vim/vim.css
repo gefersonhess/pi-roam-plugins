@@ -154,6 +154,7 @@
 
 .pi-vim-which-key-cap {
 	display: inline-block;
+	font-family: inherit;
 	min-width: 2.1rem;
 	padding: 0.05rem 0.35rem;
 	text-align: center;

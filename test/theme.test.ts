@@ -28,7 +28,10 @@ it("has no fixed colours in its stylesheets", () => {
 	const fixed = sources
 		.filter(({ file }) => file.endsWith(".css"))
 		.flatMap(({ file, text }) =>
-			Array.from(text.matchAll(/#[\da-f]{3,8}\b(?=[^{]*[;)])|\b(?:rgb|hsl|oklch|oklab)a?\(/gi), ([colour]) => `${file}: ${colour}`),
+			Array.from(
+				text.matchAll(/#[\da-f]{3,8}\b(?=[^{]*[;)])|\b(?:rgb|hsl|oklch|oklab)a?\(/gi),
+				([colour]) => `${file}: ${colour}`,
+			),
 		);
 
 	assert.deepEqual(fixed, []);
