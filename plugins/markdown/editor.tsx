@@ -46,7 +46,7 @@ import { FindBar, type Finding, findingIn } from "./find-bar.tsx";
 import { foldedHeadings, foldFrom, foldPreview, previewHeadings, toggleHeading } from "./folds.ts";
 import { Insertions } from "./insertions.tsx";
 import { PREVIEW_COMPONENTS } from "./jira-block.tsx";
-import { leaderStep, leaderTable, tokenOf } from "./leader.ts";
+import { leaderOf, leaderStep, leaderTable, SPACE, tokenOf } from "./leader.ts";
 import { LinkPicker } from "./link-picker.tsx";
 import { liveBlocks } from "./live-blocks.ts";
 import { pictureAt } from "./live-host.ts";
@@ -66,6 +66,7 @@ import {
 	FoldOnOpen,
 	JustifyText,
 	type KeyMode,
+	LocalLeader,
 	OpenIn,
 	ProseChecks,
 	type ProseMode,
@@ -126,6 +127,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	const own = useAction();
 	const [keyMode] = usePreference(VimMode);
 	const [vimrcText] = usePreference(VimRc);
+	const [localLeader] = usePreference(LocalLeader);
 	const [foldLevel] = usePreference(FoldOnOpen);
 	const [justify] = usePreference(JustifyText);
 	const [typewriterSet] = usePreference(Typewriter);
@@ -160,8 +162,11 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	);
 	// Set once the editor is made (below), and at each change.
 	const proseNow = useRef<Extension>([]);
-	// The vimrc goes to Vim's tables (the page's, shared by every editor) once per text, while Vim mode is on.
-	const vimrc = useMemo(() => (keyMode === "vim" ? applyVimrc(vimrcText) : undefined), [keyMode, vimrcText]);
+	// The vimrc and the leader go to Vim's tables (the page's, shared by every editor) once per change, while Vim mode is on.
+	const vimrc = useMemo(
+		() => (keyMode === "vim" ? applyVimrc(vimrcText, localLeader) : undefined),
+		[keyMode, vimrcText, localLeader],
+	);
 	const options = vimrc?.options ?? NO_OPTIONS;
 	const keyModeNow = useRef(keyMode);
 	const optionsNow = useRef(options);
@@ -449,7 +454,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 						addItem: t("propertyAdd"),
 						removeItem: (item) => t("propertyRemove", item),
 					}),
-					// Without Vim, Esc leaves the text for Read, where the note's leader (Space) takes keys; last, after the
+					// Without Vim, Esc leaves the text for Read, where the note's leader takes keys; last, after the
 					// typing help's popups, which close on it first.
 					Prec.low(
 						keymap.of([
@@ -831,9 +836,13 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 	};
 	// Keys in Read: j and k scroll, Ctrl+d and Ctrl+u by half a page, gg and G to the ends; i goes to the text (Esc never:
 	// it leaves, as in Vim, and Read is where it leaves to);
-	// the leader (Space, or the vimrc's) starts one of the note's chords (`leader.ts`), its next keys shown meanwhile.
+	// the leader (the Local leader setting) starts one of the note's chords (`leader.ts`), its next keys shown meanwhile.
 	const pending = useRef("");
-	const leaderTableNow = useMemo(() => leaderTable(readVimrc(vimrcText)), [vimrcText]);
+	const { leader, leaderTableNow } = useMemo(() => {
+		const read = readVimrc(vimrcText);
+		const leader = leaderOf(read, localLeader);
+		return { leader, leaderTableNow: leaderTable(read, leader) };
+	}, [vimrcText, localLeader]);
 	const [leaderKeys, setLeaderKeys] = useState<readonly string[] | null>(null);
 	const leaderNow = useRef<readonly string[] | null>(null);
 	const setLeader = (keys: readonly string[] | null) => {
@@ -862,7 +871,7 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 		const sequence = pending.current + key;
 		pending.current = "";
 		const handled = (() => {
-			if (key === " ") setLeader([]);
+			if (tokenOf(event.key, event.ctrlKey) === leader) setLeader([]);
 			else if (key === "j" || key === "ArrowDown") by(48);
 			else if (key === "k" || key === "ArrowUp") by(-48);
 			else if (key === "C-d" || key === "PageDown") by(half);
@@ -1029,7 +1038,9 @@ export function MarkdownEditor({ file, onStatus }: FileViewerProps) {
 			<LivePortals view={made} />
 			{leaderShown?.kind === "more" && (
 				<div aria-live="polite" className={styles.leader} data-markdown-leader="">
-					<span className={styles.leaderKeys}>{["Space", ...(leaderKeys ?? [])].join(" ")}</span>
+					<span className={styles.leaderKeys}>
+						{[leader === SPACE ? "Space" : leader, ...(leaderKeys ?? [])].join(" ")}
+					</span>
 					<ul>
 						{leaderShown.next.map(({ key, label }) => (
 							<li key={key}>

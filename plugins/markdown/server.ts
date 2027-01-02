@@ -20,6 +20,7 @@ import {
 	FocusMode,
 	FoldOnOpen,
 	JustifyText,
+	LocalLeader,
 	OpenIn,
 	ProseChecks,
 	Typewriter,
@@ -33,6 +34,7 @@ export default defineFacet((host, self) => {
 	self.contribute(Preferences, [
 		VimMode,
 		VimRc,
+		LocalLeader,
 		FoldOnOpen,
 		JustifyText,
 		OpenIn,
