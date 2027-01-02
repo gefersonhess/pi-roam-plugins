@@ -55,7 +55,8 @@ The dashboard takes its keys like a TUI, with a cursor on the card or row you're
 | `/` | Search notes (`Esc` or `Enter` back to the list) |
 | `Ctrl+h` `Ctrl+l` | The pane beside, as with the Vim plugin |
 
-**Space** is the dashboard's leader. While it waits, the foot of the dashboard shows the next keys: `n` new note,
+**Space** is the dashboard's local leader; **Local leader** in Your settings → Preferences → Vault picks comma,
+backslash or semicolon instead. It is the dashboard's alone: the Markdown editor has its own. While it waits, the foot of the dashboard shows the next keys: `n` new note,
 `j` journal entry, `r` refresh, `c` chat about the note under the cursor, `s`/`S` and `p`/`P` the task's next or
 previous status and priority, `d` show or hide done tasks, `/` search, `t` then `t m a n g c` for the tabs.
 Pi's own leader, Ctrl+Space (the Vim plugin's), works here too.

@@ -13,6 +13,7 @@ import {
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
 import { CommandMenu, commandsAt, runCommand } from "@earendil-works/pi-roam/v1/web/kit";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import {
 	createContext,
 	type KeyboardEvent,
@@ -34,6 +35,7 @@ import {
 	type VaultTaskItemDto,
 } from "../contract.ts";
 import { messages } from "../messages.ts";
+import { LocalLeader } from "../preferences.ts";
 import { type ChordStep, chordStep, cycled, type DashboardCommand, itemsIn, type Move, moved } from "./keys.ts";
 import styles from "./vault.module.css";
 import type { VaultWhere } from "./where.ts";
@@ -137,6 +139,8 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 	const [showDone, setShowDone] = useState(false);
 	const [cursor, setCursor] = useState<string | undefined>(undefined);
 	const [leader, setLeader] = useState<string | null>(null);
+	const [localLeader] = usePreference(LocalLeader);
+	const leaderName = localLeader === "space" ? "Space" : localLeader;
 	const gPending = useRef(false);
 	const root = useRef<HTMLDivElement>(null);
 	// The focus starts here, and comes back here when given to the pane around (a pane move, a press on its edge).
@@ -306,6 +310,10 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 				return setCursor(moved(itemsIn(root.current ?? document), cursor, "first"));
 			}
 		}
+		if (event.key === (localLeader === "space" ? " " : localLeader)) {
+			done();
+			return setLeader("");
+		}
 		const move = MOVES[event.key];
 		if (move !== undefined) {
 			done();
@@ -317,9 +325,6 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 			return showTab(TABS[tabAt]);
 		}
 		switch (event.key) {
-			case " ":
-				done();
-				return setLeader("");
 			case "g":
 				done();
 				gPending.current = true;
@@ -458,7 +463,7 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 				<footer className={styles.keys} data-vault-keys="">
 					{leaderStep?.kind === "more" ? (
 						<>
-							<span className={styles.path}>{["Space", ...leader!.split("")].join(" ")}</span>
+							<span className={styles.path}>{[leaderName, ...leader!.split("")].join(" ")}</span>
 							<ul>
 								{leaderStep.next.map(({ key, label }) => (
 									<li key={key}>
@@ -468,7 +473,7 @@ export function VaultDashboard(props: DashboardProps): ReactNode {
 							</ul>
 						</>
 					) : (
-						<span className={styles.muted}>{t("keysHint")}</span>
+						<span className={styles.muted}>{t("keysHint", leaderName)}</span>
 					)}
 				</footer>
 			</div>
