@@ -28,12 +28,13 @@ while the cursor is in it, so you edit it as text. `j` or `k` onto a table stops
   changes by being drawn. The preview draws formulas, diagrams, GitHub's HTML tags (`<details>`) and
   ```` ```jira ```` blocks as Jira shows them, with Copy for Jira. A note opens in Live (Your settings: **Open notes
   in**); in Read `i` goes back to the text, and Esc (without Vim mode) goes to Read.
-- **The note's leader, Space.** In Read, and in Vim's Normal mode: `Space v l` Live, `Space v r` Read, `Space v w`
+- **The note's local leader, Space by default.** In Read, and in Vim's Normal mode: `Space v l` Live, `Space v r` Read, `Space v w`
   Write, `Space v b` Both, `Space c p` Live ↔ Write, `Space c P` Read ↔ Live (as Obsidian's toggle source and toggle
   preview), `Space o` the outline, `Space z` zen mode. While you type
   after Space, the next keys and what they do show at the foot of the note. Your vimrc's `<Space>` maps that run an
-  ex command (`nmap <Space>nt :note_checkbox<CR>`) join them, and win over these for the same keys; `let mapleader`
-  names another leader. Where Space types (Write without Vim), use Esc first. Pi's own leader, Ctrl+Space (the Vim
+  ex command (`nmap <Space>nt :note_checkbox<CR>`) join them, and win over these for the same keys. **Local
+  leader** in Your settings picks another key: comma, backslash or semicolon (in Vim mode that key's own motion goes
+  while it is the leader). Until you pick one, `let mapleader` in the vimrc names it. Where Space types (Write without Vim), use Esc first. Pi's own leader, Ctrl+Space (the Vim
   plugin's), works everywhere, inside the note too.
 - **Typing help** (from Marginalia): `/` on an empty line inserts tables, lists, diagrams and more; toolbars for
   selected words and tables; Tab between cells; Cmd+B, I, K.
@@ -46,12 +47,12 @@ while the cursor is in it, so you edit it as text. `j` or `k` onto a table stops
 - **Vim mode** (`@replit/codemirror-vim`) with a vimrc in Your settings → Vim settings, read as Obsidian's Vimrc
   Support reads one: `let mapleader`, `set number`, `relativenumber`, `cursorline`, `scrolloff`, `clipboard`, the map
   commands, `unmap`, and `exmap <name> obcommand|editor|pi <id>`. Obsidian commands run Pi Roam's where it has one.
-- Works with `gefersonhess.vim`: the editor keeps its keys (`data-keys-own`) and its own leader, Space; Ctrl+Space, the
+- Works with `gefersonhess.vim`: the editor keeps its keys (`data-keys-own`) and its own local leader; Ctrl+Space, the
   Vim plugin's leader, works everywhere.
 
 ## Settings
 
-Your settings → Preferences → Markdown editor: **Open notes in** (Live, Read or Write), **Vim mode**, **Fold on open**,
+Your settings → Preferences → Markdown editor: **Open notes in** (Live, Read or Write), **Vim mode**, **Local leader**, **Fold on open**,
 **Justify text** (paragraphs and lists in the preview line up at both edges; on by default), **Prose checks**.
 Your settings → **Vim settings**: the vimrc.
 

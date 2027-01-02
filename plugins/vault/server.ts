@@ -29,7 +29,7 @@ import {
 	type VaultStatusDto,
 } from "./contract.ts";
 import { vaultPlugin } from "./plugin.ts";
-import { VaultMachine, VaultRootPath } from "./preferences.ts";
+import { LocalLeader, VaultMachine, VaultRootPath } from "./preferences.ts";
 import { toggleMarkdownCheckboxAtLine, updateFrontmatterFields } from "./src/frontmatter.ts";
 import {
 	defaultNoteSessionTitle,
@@ -95,7 +95,7 @@ function snapshotDto(snapshot: ReturnType<typeof buildVaultSnapshot>, scannedAt:
 }
 
 export default defineFacet((host, self) => {
-	self.contribute(Preferences, [VaultRootPath, VaultMachine]);
+	self.contribute(Preferences, [VaultRootPath, VaultMachine, LocalLeader]);
 
 	host.serve(
 		VaultController,

@@ -11,6 +11,13 @@ export const messages = markdownPlugin.messages({
 		vimTitle: "Vim mode",
 		vimHint: "Vim's modes and motions in the Markdown editor: Esc for Normal mode, :w to save",
 		vimOff: "Off",
+		localLeaderTitle: "Local leader",
+		localLeaderHint: "The key that starts a note's own commands, in Read and in Vim's Normal mode",
+		localLeaderVimrc: "The vimrc's mapleader, else Space",
+		localLeaderSpace: "Space",
+		localLeaderComma: "Comma (,)",
+		localLeaderBackslash: "Backslash (\\)",
+		localLeaderSemicolon: "Semicolon (;)",
 		openInTitle: "Open notes in",
 		openInHint:
 			"The view a note opens in: Live (as it reads, edited in place), Read, or Write (the Markdown as written)",

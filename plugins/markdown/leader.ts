@@ -1,8 +1,9 @@
-// The note's own leader: Space (or the vimrc's `mapleader`), then a key or two. One table for the note, read from the
+// The note's own leader: the Local leader setting (by default the vimrc's `mapleader`, else Space), then a key or two. One table for the note, read from the
 // vimrc's leader maps that run an ex command (`nmap <Space>cp :toggle_source<CR>`) and the editor's defaults below it
 // (the vimrc's win where both name the same keys). Read view runs it itself (`editor.tsx`); in Vim's Normal mode Vim
 // runs the same maps (`vim-setup.ts`). The Vim plugin's leader, Ctrl+Space, stays Pi's everywhere.
 import { type EditorAction, type Resolved, resolve } from "./actions.ts";
+import type { LocalLeader } from "./preferences.ts";
 import type { Vimrc } from "./vimrc.ts";
 
 /** One leader chord: its keys after the leader, what it is called, and what it does. */
@@ -31,8 +32,10 @@ export const LEADER_DEFAULTS: readonly {
 	{ keys: "o", label: "Outline", action: "outline" },
 ];
 
-/** The leader a vimrc names: its `mapleader`, else Space (Vim's own `\` is no leader here). */
-export function leaderOf(vimrc: Vimrc | undefined): string {
+/** The note's leader: the key `setting` picks, else the vimrc's `mapleader`, else Space (Vim's own `\` is no leader by itself). */
+export function leaderOf(vimrc: Vimrc | undefined, setting: LocalLeader): string {
+	if (setting === "space") return SPACE;
+	if (setting !== "vimrc") return setting;
 	return vimrc === undefined || vimrc.leader === "\\" ? SPACE : vimrc.leader;
 }
 
@@ -58,9 +61,8 @@ export function tokenOf(key: string, ctrl: boolean): string | undefined {
 	return undefined;
 }
 
-/** The note's leader table for `vimrc` (none: the defaults alone). */
-export function leaderTable(vimrc: Vimrc | undefined): LeaderEntry[] {
-	const leader = leaderOf(vimrc);
+/** The leader table under `leader` for `vimrc` (none: the defaults alone). */
+export function leaderTable(vimrc: Vimrc | undefined, leader: string): LeaderEntry[] {
 	const entries = new Map<string, LeaderEntry>();
 	for (const { keys, label, action } of LEADER_DEFAULTS)
 		entries.set(keys, { keys: keyTokens(keys), label, resolved: { kind: "editor", action } });
