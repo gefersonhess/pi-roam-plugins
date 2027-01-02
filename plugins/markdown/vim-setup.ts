@@ -6,6 +6,7 @@ import { EditorView, GutterMarker, gutter, highlightActiveLine, highlightActiveL
 import { Vim } from "@replit/codemirror-vim";
 import { type Resolved, resolve } from "./actions.ts";
 import { LEADER_DEFAULTS, leaderOf } from "./leader.ts";
+import type { LocalLeader } from "./preferences.ts";
 import { type MapMode, type Options, readVimrc, type Vimrc } from "./vimrc.ts";
 
 /** What runs an ex command's action in one editor. */
@@ -22,23 +23,65 @@ export function runIn(view: EditorView, run: Runner): void {
 /** Whether yanks and deletes go to the system clipboard too: the vimrc's `clipboard=unnamed`. */
 let toClipboard = false;
 
-/** The vimrc last applied, and what it read. */
-let applied: { readonly text: string; readonly vimrc: Vimrc } | undefined;
+/** The vimrc last applied, with which leader, and what it read. */
+let applied: { readonly text: string; readonly leader: string; readonly vimrc: Vimrc } | undefined;
 
 /** Vim's context for a map's mode: none for all of them. */
 function contextOf(mode: MapMode): string | undefined {
 	return mode === "all" ? undefined : mode;
 }
 
-/** Applies vimrc `text` to Vim (once per text) and answers what it read. */
-export function applyVimrc(text: string): Vimrc {
-	if (applied?.text === text) return applied.vimrc;
-	const vimrc = readVimrc(text);
+/** Vim's own commands on the keys a leader may take. */
+const OWN_COMMANDS: Readonly<Record<string, (keys: string) => void>> = {
+	"<Space>": (keys) => Vim.mapCommand(keys, "keyToKey", "", undefined, { toKeys: "l" }),
+	",": (keys) => Vim.mapCommand(keys, "motion", "repeatLastCharacterSearch", { forward: false }, {}),
+	";": (keys) => Vim.mapCommand(keys, "motion", "repeatLastCharacterSearch", { forward: true }, {}),
+};
+
+/** The keys taken from Vim's own commands. */
+const freed = new Set<string>();
+
+/** Where a freed key's command waits: no key press spells it. */
+const parked = (keys: string) => `<Parked-${keys}>`;
+
+const unmapEverywhere = (keys: string) => Vim.unmap(keys, undefined as unknown as string);
+
+/**
+ * Takes `keys` from Vim's own command. The command is parked, not dropped: `Vim.mapclear` tells maps from Vim's own
+ * commands by how many of those there were at the start, so one fewer would leave a map behind.
+ */
+function free(keys: string): void {
+	const own = OWN_COMMANDS[keys];
+	if (own === undefined || freed.has(keys)) return;
+	unmapEverywhere(keys);
+	own(parked(keys));
+	freed.add(keys);
+}
+
+/** Gives every freed key its command back. Only right after `Vim.mapclear`, as the commands go below the maps. */
+function restoreFreed(): void {
+	for (const keys of freed) {
+		unmapEverywhere(parked(keys));
+		OWN_COMMANDS[keys]?.(keys);
+	}
+	freed.clear();
+}
+
+/** Applies vimrc `text` and the Local leader `setting` to Vim (once for both) and answers what the vimrc read. */
+export function applyVimrc(text: string, setting: LocalLeader): Vimrc {
+	const vimrc = applied?.text === text ? applied.vimrc : readVimrc(text);
+	const leader = leaderOf(vimrc, setting);
+	if (applied?.text === text && applied.leader === leader) return vimrc;
 	clipboardOnce();
 	Vim.mapclear();
+	restoreFreed();
+	// Vim takes a key that is a whole command at once, even when longer maps start with it: Space (a motion right)
+	// would never wait for the chord. So the leader's own command goes.
+	free(leader);
 	for (const { mode, keys } of vimrc.unmaps)
 		try {
-			Vim.unmap(keys, contextOf(mode) as string);
+			if (mode === "all" && keys in OWN_COMMANDS) free(keys);
+			else Vim.unmap(keys, contextOf(mode) as string);
 		} catch {
 			// Nothing mapped there: as Vim, an unmap of nothing changes nothing.
 		}
@@ -49,15 +92,6 @@ export function applyVimrc(text: string): Vimrc {
 		});
 	}
 	// The note's leader chords (`leader.ts`), in Normal mode: before the vimrc's own maps, which win for the same keys.
-	const leader = leaderOf(vimrc);
-	// Vim takes a key that is a whole command at once, even when longer maps start with it: Space (a motion right)
-	// would never wait for the chord. So a Space leader frees Space (its default, in every mode), as `unmap <Space>` does.
-	if (leader === "<Space>")
-		try {
-			Vim.unmap("<Space>", undefined as unknown as string);
-		} catch {
-			// Unmapped already (the vimrc's own `unmap <Space>`).
-		}
 	for (const { keys, action } of LEADER_DEFAULTS) {
 		const name = `md_${action}`;
 		Vim.defineEx(name, name, (cm: { readonly cm6?: EditorView }) => {
@@ -69,7 +103,7 @@ export function applyVimrc(text: string): Vimrc {
 	for (const { mode, keys, to, again } of vimrc.maps)
 		(again ? Vim.map : Vim.noremap)(keys, to, contextOf(mode) as string);
 	toClipboard = vimrc.options.clipboard;
-	applied = { text, vimrc };
+	applied = { text, leader, vimrc };
 	return vimrc;
 }
 

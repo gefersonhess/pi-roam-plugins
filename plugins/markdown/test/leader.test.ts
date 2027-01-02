@@ -5,7 +5,7 @@ import { readVimrc } from "../vimrc.ts";
 
 describe("the note's leader", () => {
 	it("has the editor's view chords without a vimrc", () => {
-		const table = leaderTable(undefined);
+		const table = leaderTable(undefined, SPACE);
 		const step = leaderStep(table, ["v"]);
 		assert.equal(step.kind, "more");
 		assert.deepEqual(step.kind === "more" ? step.next.map((each) => each.key) : [], ["b", "l", "r", "w"]);
@@ -25,8 +25,8 @@ describe("the note's leader", () => {
 				"nmap <Space>x dd",
 			].join("\n"),
 		);
-		assert.equal(leaderOf(vimrc), SPACE);
-		const table = leaderTable(vimrc);
+		assert.equal(leaderOf(vimrc, "vimrc"), SPACE);
+		const table = leaderTable(vimrc, SPACE);
 		const nt = leaderStep(table, ["n", "t"]);
 		assert.deepEqual(nt.kind === "run" ? nt.entry : undefined, {
 			keys: ["n", "t"],
@@ -39,8 +39,16 @@ describe("the note's leader", () => {
 	});
 
 	it("names Space the leader unless the vimrc sets one, and reads keys as Vim spells them", () => {
-		assert.equal(leaderOf(readVimrc("")), SPACE);
-		assert.equal(leaderOf(readVimrc("let mapleader = ','")), ",");
+		assert.equal(leaderOf(readVimrc(""), "vimrc"), SPACE);
+		assert.equal(leaderOf(readVimrc("let mapleader = ','"), "vimrc"), ",");
 		assert.deepEqual(keyTokens("c<C-x>P"), ["c", "<C-x>", "P"]);
+	});
+
+	it("takes the Local leader setting's key over the vimrc's, with the vimrc's maps under that key", () => {
+		const vimrc = readVimrc("let mapleader = ','\nexmap links obcommand outline:open\nnmap \\h :links<CR>");
+		assert.equal(leaderOf(vimrc, "space"), SPACE);
+		assert.equal(leaderOf(vimrc, "\\"), "\\");
+		assert.equal(leaderStep(leaderTable(vimrc, "\\"), ["h"]).kind, "run");
+		assert.equal(leaderStep(leaderTable(vimrc, ","), ["h"]).kind, "none");
 	});
 });

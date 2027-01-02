@@ -13,6 +13,16 @@ export const VimMode = markdownPlugin.preference<KeyMode>("vim", {
 	default: "off",
 });
 
+/** The note's local leader: one of these keys, or (`vimrc`) the vimrc's `mapleader`, else Space. */
+export type LocalLeader = "vimrc" | "space" | "," | "\\" | ";";
+
+/** The person's local leader for the editor, apart from the Vim plugin's leader and other plugins' own. */
+export const LocalLeader = markdownPlugin.preference<LocalLeader>("local-leader", {
+	version: 1,
+	schema: oneOf("vimrc", "space", ",", "\\", ";"),
+	default: "vimrc",
+});
+
 /** The person's vimrc for the editor: Obsidian's Vimrc Support's lines (`vimrc.ts` reads them). Empty until set. */
 export const VimRc = markdownPlugin.preference<string>("vimrc", {
 	version: 1,

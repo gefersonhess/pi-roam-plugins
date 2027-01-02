@@ -16,6 +16,7 @@ import {
 	FocusMode,
 	FoldOnOpen,
 	JustifyText,
+	LocalLeader,
 	OpenIn,
 	ProseChecks,
 	Typewriter,
@@ -48,6 +49,13 @@ export default defineFacet((_host, self) => {
 		group: messages.message("editorGroup"),
 		description: messages.message("vimHint"),
 		component: VimPicker,
+	});
+	preferenceView(self, {
+		preference: LocalLeader,
+		title: messages.message("localLeaderTitle"),
+		group: messages.message("editorGroup"),
+		description: messages.message("localLeaderHint"),
+		component: LOCAL_LEADER_PICKER,
 	});
 	preferenceView(self, {
 		preference: FoldOnOpen,
@@ -92,6 +100,15 @@ export default defineFacet((_host, self) => {
 const JUSTIFY_PICKER = choicePicker(JustifyText, [
 	{ value: "off", label: (t) => t("vimOff") },
 	{ value: "on", label: (t) => t("vimOn") },
+]);
+
+/** The key that starts the note's own chords. */
+const LOCAL_LEADER_PICKER = choicePicker(LocalLeader, [
+	{ value: "vimrc", label: (t) => t("localLeaderVimrc") },
+	{ value: "space", label: (t) => t("localLeaderSpace") },
+	{ value: ",", label: (t) => t("localLeaderComma") },
+	{ value: "\\", label: (t) => t("localLeaderBackslash") },
+	{ value: ";", label: (t) => t("localLeaderSemicolon") },
 ]);
 
 /** The view a note opens in. */
