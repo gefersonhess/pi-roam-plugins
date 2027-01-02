@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixed
+
+- A date property's picker follows Pi's light or dark theme instead of the system's.
+
 ### Added
 
 - Local leader, in Your settings → Preferences → Markdown editor: the key that starts a note's own commands (Space, comma, backslash or semicolon). Until you pick one, it is the vimrc's `mapleader`, else Space.

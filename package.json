@@ -14,7 +14,7 @@
 	"scripts": {
 		"setup": "npm install --ignore-scripts && ./scripts/link-runtime.sh",
 		"check:plugins": "for d in plugins/*/; do pi-roam plugin check \"$d\" || exit 1; done",
-		"test": "node --disable-warning=ExperimentalWarning --test \"plugins/*/test/**/*.test.ts\"",
+		"test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\" \"plugins/*/test/**/*.test.ts\"",
 		"shots": "PI_ROAM_BROWSER_TESTS=1 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=240000 \"shots/${PLUGIN:-*}.shots.ts\""
 	},
 	"devDependencies": {

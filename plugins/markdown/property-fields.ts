@@ -81,7 +81,7 @@ function textField(key: string, text: string, { edit }: FieldContext): HTMLEleme
 }
 
 function dateField(key: string, date: string, { edit }: FieldContext): HTMLElement {
-	const input = control("input", "md-field md-field-date");
+	const input = control("input", "md-field");
 	input.type = "date";
 	input.value = date;
 	input.setAttribute("aria-label", key);
