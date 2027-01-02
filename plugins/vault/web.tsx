@@ -15,14 +15,19 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import type { HomeTileProps, PixelGlyph } from "@earendil-works/pi-roam/v1/web/home";
 import { homePart } from "@earendil-works/pi-roam/v1/web/home";
-import { type PreferenceControlProps, preferenceView, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import {
+	PreferenceChoice,
+	type PreferenceControlProps,
+	preferenceView,
+	usePreference,
+} from "@earendil-works/pi-roam/v1/web/preferences";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useLayoutEffect, useState } from "react";
 import { VaultApp } from "./contract.ts";
 import { OpenVault, VaultPane } from "./contract.web.ts";
 import { messages } from "./messages.ts";
 import { vaultPlugin } from "./plugin.ts";
-import { VaultMachine, VaultRootPath } from "./preferences.ts";
+import { LOCAL_LEADERS, LocalLeader, VaultMachine, VaultRootPath } from "./preferences.ts";
 import { VaultAppView } from "./src/vault-app.tsx";
 import { VaultPaneView } from "./src/vault-pane.tsx";
 
@@ -56,6 +61,13 @@ export default defineFacet((_host, self) => {
 		group: messages.message("vaultGroup"),
 		description: messages.message("machineHint"),
 		component: MachineRow,
+	});
+	preferenceView(self, {
+		preference: LocalLeader,
+		title: messages.message("localLeaderTitle"),
+		group: messages.message("vaultGroup"),
+		description: messages.message("localLeaderHint"),
+		component: LocalLeaderRow,
 	});
 	command(self, OpenVault);
 	pageHold(self, VaultCommands);
@@ -100,6 +112,27 @@ function VaultCommands() {
 		navigate(homePath([], VaultApp));
 	});
 	return null;
+}
+
+const LOCAL_LEADER_NAME = {
+	space: "localLeaderSpace",
+	",": "localLeaderComma",
+	"\\": "localLeaderBackslash",
+	";": "localLeaderSemicolon",
+} as const;
+
+function LocalLeaderRow(named: PreferenceControlProps) {
+	const [leader, set] = usePreference(LocalLeader);
+	const { t } = useMessages(messages);
+	return (
+		<PreferenceChoice
+			data={{ "data-preference-choice": LocalLeader.name }}
+			onPick={set}
+			options={LOCAL_LEADERS.map((value) => ({ value, label: t(LOCAL_LEADER_NAME[value]) }))}
+			value={leader}
+			{...named}
+		/>
+	);
 }
 
 /** A text preference's row: typed in place, saved with Enter or Save. */

@@ -1,9 +1,9 @@
 // The dashboard's keys, as a TUI's: a cursor over its items (cards and rows marked `data-item`, in columns `data-col`)
-// moved by j/k and h/l, and the dashboard's own leader, Space, whose chords act on the item under the cursor or the
+// moved by j/k and h/l, and the dashboard's own leader (Space, or the Local leader setting's), whose chords act on the item under the cursor or the
 // dashboard. Pi's leader, Ctrl+Space (the Vim plugin's), stays Pi's: the dashboard owns its keys (`data-keys-own`) but
 // that one.
 
-/** One chord after Space: its keys, its name, and what it does (`command`, the dashboard's handler's name for it). */
+/** One chord after the leader: its keys, its name, and what it does (`command`, the dashboard's handler's name for it). */
 export type DashboardChord = { readonly keys: string; readonly label: string; readonly command: DashboardCommand };
 
 export type DashboardCommand =
@@ -43,7 +43,7 @@ export const DASHBOARD_CHORDS: readonly DashboardChord[] = [
 	{ keys: "tc", label: "Chats", command: "tab:chats" },
 ];
 
-/** What the keys after Space reach: a chord, more keys (each next one and its name), or nothing. */
+/** What the keys after the leader reach: a chord, more keys (each next one and its name), or nothing. */
 export type ChordStep =
 	| { readonly kind: "run"; readonly chord: DashboardChord }
 	| { readonly kind: "more"; readonly next: readonly { readonly key: string; readonly label: string }[] }

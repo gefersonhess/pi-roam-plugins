@@ -12,6 +12,12 @@ export const messages = vaultPlugin.messages({
 		rootHint: "Where your Markdown vault is: a full path, or one starting with ~/",
 		machineTitle: "Vault machine",
 		machineHint: "The machine your vault is on, by its name. Empty: This device.",
+		localLeaderTitle: "Local leader",
+		localLeaderHint: "The key that starts the dashboard's own commands",
+		localLeaderSpace: "Space",
+		localLeaderComma: "Comma (,)",
+		localLeaderBackslash: "Backslash (\\)",
+		localLeaderSemicolon: "Semicolon (;)",
 		save: "Save",
 		cmdOpen: "Open Vault",
 
@@ -26,7 +32,8 @@ export const messages = vaultPlugin.messages({
 		tasksCount: (count: number) => plural(count, "open task"),
 		actionsCount: (count: number) => plural(count, "open action"),
 		refresh: "Refresh",
-		keysHint: "j k move · h l column · Enter open · x tick · 1–6 tabs · / search · Space commands · Ctrl+h l panes",
+		keysHint: (leader: string) =>
+			`j k move · h l column · Enter open · x tick · 1–6 tabs · / search · ${leader} commands · Ctrl+h l panes`,
 		newNote: "New…",
 		journal: "Journal",
 		loading: "Reading the vault…",

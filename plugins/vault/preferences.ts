@@ -1,6 +1,6 @@
-// The person's vault: which folder, on which machine. Declared here for the server (which checks a value written) and
+// The person's vault: which folder, on which machine, and the dashboard's leader. Declared here for the server (which checks a value written) and
 // the page (the rows in Your settings, and the dashboard that reads them).
-import { str } from "@earendil-works/pi-roam/v1";
+import { oneOf, str } from "@earendil-works/pi-roam/v1";
 import { vaultPlugin } from "./plugin.ts";
 
 /** The vault's folder when none is set: `notes` in the home folder. */
@@ -18,4 +18,14 @@ export const VaultMachine = vaultPlugin.preference<string>("vault-machine", {
 	version: 1,
 	schema: str({ max: 200 }),
 	default: "",
+});
+
+export const LOCAL_LEADERS = ["space", ",", "\\", ";"] as const;
+export type LocalLeader = (typeof LOCAL_LEADERS)[number];
+
+/** The key that starts the dashboard's chords, apart from the Vim plugin's leader and other plugins' own. */
+export const LocalLeader = vaultPlugin.preference<LocalLeader>("local-leader", {
+	version: 1,
+	schema: oneOf("space", ",", "\\", ";"),
+	default: "space",
 });
