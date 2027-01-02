@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixed
+
+- A date property's picker follows Pi's light or dark theme instead of the system's.
+
 ### Added
 
 - Paragraphs and list items in the preview are justified. Your settings → Preferences → Markdown editor → Justify text turns it off.

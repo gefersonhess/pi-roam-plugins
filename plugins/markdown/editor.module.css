@@ -478,7 +478,7 @@ textarea.vimrcField {
 	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-medium, 6px);
 	background: var(--semantic-color-background-surface);
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	box-shadow: var(--semantic-shadow-popup);
 	font: var(--semantic-typography-ui-secondary);
 }
 

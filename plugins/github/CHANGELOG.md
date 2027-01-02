@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixed
+
+- The borders, cards, badges and monospace text in Settings follow your theme instead of fixed colours.
+
 ## [0.1.0]
 
 ### Added

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The mode badges, the Which-Key popup, jump hints and their font follow your theme instead of fixed colours.
+
 ## [0.4.0]
 
 - **Archive sessions**: `<Leader> A` archives the session you are in (Pi Roam's `pi.sessions.archive`, confirmed with `Enter`), and `dd` on a focused sidebar row archives that row through its own menu.

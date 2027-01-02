@@ -5,21 +5,17 @@
 	gap: 0.35rem;
 	padding: 0.1rem 0.45rem;
 	border-radius: 0.25rem;
-	font-family: var(--semantic-font-family-mono, monospace);
+	font-family: var(--semantic-font-family-code);
 	font-size: var(--primitive-dimension-font-size-200, 0.6875rem);
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	line-height: 1.3;
 	user-select: none;
-	border: 1px solid
-		var(--semantic-color-border-default, rgba(128, 128, 128, 0.25));
+	border: 1px solid var(--semantic-color-border-secondary);
 }
 
 .pi-vim-badge[data-mode="normal"] {
-	background: var(
-		--semantic-color-background-accent-subtle,
-		rgba(100, 149, 237, 0.16)
-	);
+	background: color-mix(in oklab, var(--semantic-color-text-link) 16%, transparent);
 	color: var(--semantic-color-text-link, var(--semantic-color-text-primary));
 	border-color: var(--semantic-color-text-link, currentColor);
 }
@@ -31,18 +27,15 @@
 
 .pi-vim-badge[data-mode="visual"],
 .pi-vim-badge[data-mode="visual-line"] {
-	background: rgba(235, 160, 60, 0.18);
-	color: var(--semantic-color-text-primary);
-	border-color: rgba(235, 160, 60, 0.65);
+	background: var(--semantic-color-background-fill-secondary-warning);
+	color: var(--semantic-color-text-on-secondary-fill-warning);
+	border-color: var(--semantic-color-border-warning);
 }
 
 .pi-vim-badge[data-mode="terminal"] {
-	background: rgba(142, 192, 124, 0.16);
-	color: var(
-		--semantic-color-text-message-sender-2,
-		var(--semantic-color-text-primary)
-	);
-	border-color: rgba(142, 192, 124, 0.55);
+	background: var(--semantic-color-background-fill-secondary-positive);
+	color: var(--semantic-color-text-on-secondary-fill-positive);
+	border-color: var(--semantic-color-border-positive);
 }
 
 .pi-vim-corner {
@@ -59,7 +52,7 @@
 }
 
 .pi-vim-toast {
-	font-family: var(--semantic-font-family-mono, monospace);
+	font-family: var(--semantic-font-family-code);
 	font-size: var(--primitive-dimension-font-size-200, 0.6875rem);
 	color: var(--semantic-color-text-link, var(--semantic-color-text-primary));
 	margin-inline-start: 0.35rem;
@@ -72,7 +65,7 @@
 
 /* Framed field in a request or dialog (focused without typing yet: press i or Enter to write) */
 [data-vim-framed-field]:focus {
-	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline: 2px solid var(--semantic-color-text-link);
 	outline-offset: 2px;
 	border-radius: 0.25rem;
 }
@@ -91,12 +84,12 @@
 		[role="switch"],
 		[role="tab"]
 	):focus {
-	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline: 2px solid var(--semantic-color-text-link);
 	outline-offset: 2px;
 }
 
 [data-transcript-entry="pi.things.request"]:focus {
-	outline: 2px solid var(--semantic-color-text-link, #83a598);
+	outline: 2px solid var(--semantic-color-text-link);
 	outline-offset: 2px;
 	border-radius: 0.5rem;
 }
@@ -108,14 +101,13 @@
 	right: 1rem;
 	z-index: 9998;
 	max-width: min(56rem, calc(100vw - 2rem));
-	background: var(--semantic-color-background-surface, #1d2021);
-	color: var(--semantic-color-text-primary, #ebdbb2);
-	border: 1px solid
-		var(--semantic-color-border-default, rgba(128, 128, 128, 0.35));
+	background: var(--semantic-color-background-surface);
+	color: var(--semantic-color-text-primary);
+	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: 0.5rem;
-	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+	box-shadow: var(--semantic-shadow-popup);
 	padding: 0.75rem 1rem;
-	font-family: var(--semantic-font-family-mono, monospace);
+	font-family: var(--semantic-font-family-code);
 	font-size: var(--primitive-dimension-font-size-300, 0.75rem);
 }
 
@@ -125,8 +117,7 @@
 	justify-content: space-between;
 	padding-bottom: 0.5rem;
 	margin-bottom: 0.6rem;
-	border-bottom: 1px solid
-		var(--semantic-color-border-default, rgba(128, 128, 128, 0.25));
+	border-bottom: 1px solid var(--semantic-color-border-secondary);
 	font-weight: 700;
 	color: var(--semantic-color-text-link, currentColor);
 }
@@ -167,12 +158,8 @@
 	padding: 0.05rem 0.35rem;
 	text-align: center;
 	border-radius: 0.2rem;
-	background: var(
-		--semantic-color-background-canvas,
-		rgba(128, 128, 128, 0.15)
-	);
-	border: 1px solid
-		var(--semantic-color-border-default, rgba(128, 128, 128, 0.3));
+	background: var(--semantic-color-background-canvas);
+	border: 1px solid var(--semantic-color-border-secondary);
 	color: var(--semantic-color-text-link, currentColor);
 	font-weight: 700;
 }
@@ -197,15 +184,15 @@
 	z-index: 10000;
 	padding: 0.08rem 0.32rem;
 	border-radius: 0.2rem;
-	background: var(--semantic-color-text-link, #fabd2f);
-	color: var(--semantic-color-background-canvas, #1d2021);
-	font-family: var(--semantic-font-family-mono, monospace);
+	background: var(--semantic-color-text-link);
+	color: var(--semantic-color-background-canvas);
+	font-family: var(--semantic-font-family-code);
 	font-size: var(--primitive-dimension-font-size-200, 0.6875rem);
 	font-weight: 800;
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 	line-height: 1.2;
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+	box-shadow: var(--semantic-shadow-popup);
 }
 
 .pi-vim-hint-matched {

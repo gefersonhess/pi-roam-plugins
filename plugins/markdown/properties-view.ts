@@ -292,7 +292,6 @@ const LOOKS = EditorView.theme({
 		backgroundColor: "var(--semantic-color-background-canvas)",
 	},
 	".md-field-text": { flex: "1 1 auto", width: "100%" },
-	".md-field-date": { colorScheme: "light dark" },
 	".md-field-check": { margin: "0", accentColor: "var(--semantic-color-text-link)", cursor: "pointer" },
 	".md-field-choice": {
 		font: "inherit",
